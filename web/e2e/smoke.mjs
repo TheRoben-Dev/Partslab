@@ -7,6 +7,7 @@ import { mkdtempSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright-core';
+import QRCode from 'qrcode';
 
 const bin = resolve(process.argv[2] ?? '../target/debug/partslabd');
 const screens = process.argv.includes('--screens') ? process.argv[process.argv.indexOf('--screens') + 1] : null;
@@ -34,13 +35,22 @@ try {
     try { if ((await fetch(`${base}/healthz`)).ok) break; } catch {}
     await new Promise((r) => setTimeout(r, 100));
   }
-  browser = await chromium.launch({ executablePath: chrome, args: ['--no-sandbox'] });
+  browser = await chromium.launch({
+    executablePath: chrome,
+    args: ['--no-sandbox', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+  });
+  const external = [];
 
   async function device(name, viewport) {
     const ctx = await browser.newContext({ viewport, colorScheme: 'dark' });
     const page = await ctx.newPage();
     page.on('console', (m) => m.type() === 'error' && errors.push(`[${name}] ${m.text()}`));
     page.on('pageerror', (e) => errors.push(`[${name}] ${e.message}`));
+    // Self-hosted means self-hosted: no request may leave the server's origin (no CDNs).
+    page.on('request', (r) => {
+      const u = new URL(r.url());
+      if (!['blob:', 'data:'].includes(u.protocol) && u.origin !== base) external.push(`[${name}] ${r.url()}`);
+    });
     await page.goto(`${base}/#/pair?code=${pairCode()}`);
     await page.getByRole('button', { name: 'Pair' }).click();
     await page.waitForFunction(() => location.hash === '#/' || location.hash.startsWith('#/?'));
@@ -64,7 +74,9 @@ try {
   await A.page.goto(`${base}/#/locations`);
   await A.page.getByPlaceholder('Name, e.g.').fill('Desk');
   await A.page.getByRole('button', { name: 'Add', exact: true }).click();
-  await A.page.locator('.list a', { hasText: 'Desk' }).waitFor();
+  await A.page.locator('.list a', { hasText: 'Desk' }).click();
+  await A.page.waitForFunction(() => location.hash.startsWith('#/loc/'));
+  const deskId = new URL(A.page.url()).hash.split('/')[2];
 
   await A.page.goto(`${base}/#/new`);
   await A.page.locator('#name').fill('Corsair Vengeance 2x16GB');
@@ -76,6 +88,11 @@ try {
   await A.page.locator('#spec-speed_mhz').fill('3600');
   await A.page.getByRole('button', { name: /Create/ }).click();
   await A.page.waitForFunction(() => location.hash.startsWith('#/item/'));
+  const ramUrl = A.page.url();
+
+  step('A: attach a photo to the RAM');
+  await A.page.locator('input[type=file][multiple]').setInputFiles(resolve(import.meta.dirname, '../public/icon-512.png'));
+  await A.page.locator('figure img').waitFor({ timeout: 10_000 });
 
   await A.page.goto(`${base}/#/new`);
   await A.page.locator('#name').fill('M.2 standoff screws');
@@ -92,6 +109,17 @@ try {
   await A.page.locator('.meta', { hasText: '1 result' }).waitFor({ timeout: 5000 });
   await A.page.locator('.list .title', { hasText: 'Corsair Vengeance' }).waitFor();
   await shot(A.page, 'search');
+
+  step('A: label PDF for the Desk (assigns a short code)');
+  await A.page.goto(`${base}/#/labels?loc=${deskId}`);
+  await A.page.getByRole('button', { name: /Generate PDF \(1\)/ }).click();
+  const pdfHref = await A.page.getByRole('link', { name: 'Open PDF' }).getAttribute('href');
+  const head = await A.page.evaluate(async (u) => new TextDecoder().decode((await (await fetch(u)).arrayBuffer()).slice(0, 5)), pdfHref);
+  if (head !== '%PDF-') throw new Error(`label PDF starts with ${head}`);
+  await shot(A.page, 'labels');
+  await A.page.goto(`${base}/#/loc/${deskId}`);
+  const deskCode = (await A.page.locator('h1 .chip').textContent()).trim();
+  if (!/^L-[0-9A-Z]{6}$/.test(deskCode)) throw new Error(`unexpected desk code ${deskCode}`);
   await synced(A.page);
 
   step('pair device B (phone) and receive everything');
@@ -105,6 +133,30 @@ try {
   await searchFor(B.page, 'ddr4 in desk', 1);
   await B.page.locator('.list .title', { hasText: 'Corsair Vengeance' }).waitFor();
   await shot(B.page, 'phone-search');
+
+  step('B: photo synced as a blob');
+  await B.page.goto(ramUrl.replace(/^.*#/, `${base}/#`));
+  await B.page.locator('figure img').waitFor({ timeout: 15_000 });
+  if (!(await B.page.locator('figure img').evaluate((img) => img.complete && img.naturalWidth > 0))) throw new Error('photo did not render on B');
+
+  step('B: scan the Desk label QR from a photo → opens the Desk');
+  const qrPng = join(data, 'desk-qr.png');
+  await QRCode.toFile(qrPng, `${base}/#/l/${deskCode}`, { width: 600, margin: 4 });
+  await B.page.goto(`${base}/#/scan`);
+  await B.page.locator('.more input[type=file]').setInputFiles(qrPng);
+  await B.page.waitForFunction((id) => location.hash === `#/loc/${id}`, deskId, { timeout: 15_000 });
+  await B.page.getByRole('heading', { name: /Desk/ }).waitFor();
+
+  step('B: unknown barcode → new item prefilled');
+  await B.page.goto(`${base}/#/scan`);
+  await B.page.getByLabel('Code').fill('4006381333931');
+  await B.page.getByRole('button', { name: 'Go' }).click();
+  await B.page.getByRole('link', { name: 'New item with this barcode' }).click();
+  await B.page.waitForFunction(() => document.querySelector('#barcode')?.value === '4006381333931');
+
+  step('B: opening a label URL directly resolves it');
+  await B.page.goto(`${base}/#/l/${deskCode.toLowerCase()}`);
+  await B.page.waitForFunction((id) => location.hash === `#/loc/${id}`, deskId, { timeout: 10_000 });
 
   step('offline: A uses 2 screws while offline, B adds 1 online');
   await A.ctx.setOffline(true);
@@ -131,6 +183,7 @@ try {
   await A.page.reload();
   await A.page.locator('.qty', { hasText: /^19$/ }).waitFor();
 
+  if (external.length) throw new Error(`requests left the server origin:\n${external.join('\n')}`);
   const real = errors.filter((e) => !/Failed to load resource|ERR_INTERNET_DISCONNECTED|Failed to fetch/.test(e));
   if (real.length) throw new Error(`console errors:\n${real.join('\n')}`);
   console.log('✓ e2e smoke passed');

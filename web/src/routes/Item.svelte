@@ -2,6 +2,7 @@
   import { db, data } from '../lib/client.svelte';
   import { go, route } from '../lib/router.svelte';
   import { shortDevice } from '../lib/format';
+  import Attachments from '../lib/Attachments.svelte';
   import type { Category, ItemDetail, Location, SpecField } from '../worker/queries';
 
   let { id }: { id: string | null } = $props();
@@ -163,6 +164,8 @@
       </div>
       {#if detail?.item.deleted}
         <button type="button" onclick={() => id && db.restore('item', id)}>Restore</button>
+      {:else if id}
+        <a class="btn" href="#/labels?item={id}" title="Print a QR label">Label{detail?.item.label_code ? ` ${detail.item.label_code}` : ''}</a>
       {/if}
       <button class="primary" title="Ctrl/⌘ + S" disabled={saving || !form.name.trim() || (!!id && !dirty)}>{id ? 'Save' : 'Create'}</button>
     </div>
@@ -248,6 +251,9 @@
     <div class="field"><label for="notes">Notes</label><textarea id="notes" bind:value={form.notes}></textarea></div>
 
     {#if id}
+      <h3>Photos &amp; files</h3>
+      <Attachments ownerType="item" ownerId={id} />
+
       <h3>Recent changes</h3>
       <ul class="hist mono muted">
         {#each detail?.history ?? [] as h (h.field)}

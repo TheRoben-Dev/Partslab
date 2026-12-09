@@ -8,13 +8,27 @@
   import Conflicts from './routes/Conflicts.svelte';
   import Pair from './routes/Pair.svelte';
   import Settings from './routes/Settings.svelte';
-  import { sync } from './lib/client.svelte';
+  import Scan from './routes/Scan.svelte';
+  import Labels from './routes/Labels.svelte';
+  import { sync, db } from './lib/client.svelte';
+
+  // #/l/<code>: what our printed QR labels point to.
+  $effect(() => {
+    if (route.parts[0] === 'l' && route.parts[1]) {
+      const code = decodeURIComponent(route.parts[1]);
+      db.resolveScan(code).then((r) =>
+        history.replaceState(null, '', r.type === 'item' ? `#/item/${r.id}` : r.type === 'location' ? `#/loc/${r.id}` : `#/scan`),
+      ).then(() => dispatchEvent(new HashChangeEvent('hashchange')));
+    }
+  });
 
   const nav = [
     { href: '#/', label: 'Search', icon: '⌕', match: (p: string) => p === '/' },
     { href: '#/locations', label: 'Places', icon: '▦', match: (p: string) => p.startsWith('/loc') },
     { href: '#/new', label: 'Add', icon: '+', match: (p: string) => p === '/new', primary: true },
-    { href: '#/categories', label: 'Types', icon: '◈', match: (p: string) => p.startsWith('/categories') },
+    { href: '#/scan', label: 'Scan', icon: '⌗', match: (p: string) => p === '/scan' },
+    { href: '#/labels', label: 'Labels', icon: '▤', match: (p: string) => p === '/labels', desktop: true },
+    { href: '#/categories', label: 'Types', icon: '◈', match: (p: string) => p.startsWith('/categories'), desktop: true },
     { href: '#/settings', label: 'Sync', icon: '⇅', match: (p: string) => ['/settings', '/pair', '/conflicts'].includes(p) },
   ];
 
@@ -49,7 +63,7 @@
 
   <nav>
     {#each nav as n (n.href)}
-      <a href={n.href} class:active={n.match(route.path)} class:primary={n.primary}>
+      <a href={n.href} class:active={n.match(route.path)} class:primary={n.primary} class:desktop={n.desktop}>
         <span class="ico" aria-hidden="true">{n.icon}</span><span class="lbl">{n.label}</span>
       </a>
     {/each}
@@ -72,6 +86,12 @@
       <Pair />
     {:else if route.path === '/settings'}
       <Settings />
+    {:else if route.path === '/scan'}
+      <Scan />
+    {:else if route.path === '/labels'}
+      <Labels />
+    {:else if route.parts[0] === 'l'}
+      <p class="empty">Looking up label…</p>
     {:else}
       <p class="empty">Nothing here. <a href="#/">Back to search</a></p>
     {/if}
@@ -107,6 +127,7 @@
       background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(10px);
     }
     nav a { flex-direction: column; gap: 0; padding: .3rem .6rem; font-size: .7rem; }
+    nav a.desktop { display: none; }
     nav a .ico { font-size: 1.25rem; }
     nav a.primary .ico {
       display: grid; place-items: center; width: 44px; height: 44px; margin-top: -18px; border-radius: 50%;
