@@ -6,16 +6,37 @@ your LAN / Tailscale. No cloud services.
 
 [![CI](https://github.com/TheRoben-Dev/partslab/actions/workflows/ci.yml/badge.svg)](https://github.com/TheRoben-Dev/partslab/actions/workflows/ci.yml)
 
-**Status:** foundations. Sync engine, schema and server are done and tested; the web (PWA) and
-desktop (Tauri) UIs are next. See [docs/architecture.md](docs/architecture.md) and
-[docs/sync-protocol.md](docs/sync-protocol.md).
+## Status
+
+_Last updated: 2026-12-09. This section is kept current with every PR._
+
+| Phase | State |
+|---|---|
+| 1. Foundations: schema, sync engine + offline/conflict simulations, `partslabd` server, packaging, CI | ✅ done (PR #1) |
+| 2a. Svelte PWA: SQLite-wasm local store, TS merge engine (conformance-tested against Rust), pairing, sync indicator, items/locations/categories, spec search | 🚧 in progress on `web/pwa-foundation` |
+| 2b. PWA: barcode/QR scanning, label PDFs (A4 sheets), photos, conflict review screen | ⏭ next |
+| 3. Tauri desktop app (Windows/macOS/Linux, Steam Deck / ROG Ally) | planned |
+| 4. v1.0: loans + reminders, warranty/RMA alerts, low-stock alerts, insurance export, bin moves, CSV import, OpenAPI, multi-user roles | planned |
+
+**Working now:** `partslabd` (QR pairing, push/pull sync, content-addressed blobs, nightly
+backup), `.deb` + Docker image for amd64/arm64 built and smoke-tested in CI.
+
+**Decisions taken (defaults, open to change):** amd64 Ubuntu 24.04 host; single user with a
+multi-user-ready schema; PWA first; A4 sticker sheets + QR; PWA stores data in SQLite-wasm on
+OPFS; edit-vs-delete is not flagged as a conflict (delete wins, edit is kept for restore);
+nothing is pushed to a container registry (would be a cloud dependency).
+
+Design docs: [docs/architecture.md](docs/architecture.md) ·
+[docs/sync-protocol.md](docs/sync-protocol.md)
+
+## Layout
 
 ```
 shared/schema   SQL schema (shared by server + all clients)
 shared/core     Rust: HLC, ops, merge engine, sync loop  (+ offline/conflict simulations)
 server          partslabd: axum + SQLite, pairing, push/pull, blobs, backups
-web             Svelte PWA            (next)
-desktop         Tauri 2 desktop app   (next)
+web             Svelte PWA            (in progress)
+desktop         Tauri 2 desktop app   (planned)
 packaging       systemd unit, /etc/default file, .deb metadata
 ```
 
