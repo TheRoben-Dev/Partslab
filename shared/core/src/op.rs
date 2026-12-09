@@ -47,11 +47,15 @@ pub struct PushRequest {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "status", rename_all = "snake_case")]
 pub enum OpStatus {
-    Accepted { seq: i64 },
+    Accepted {
+        seq: i64,
+    },
     /// Already in the log (retry after a lost response). Safe to drop from the outbox.
     Duplicate,
     /// Permanently invalid, except `clock_skew` which the client should retry later.
-    Rejected { reason: String },
+    Rejected {
+        reason: String,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

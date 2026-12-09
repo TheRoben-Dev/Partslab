@@ -1,0 +1,15 @@
+#!/bin/sh
+# Print a pairing QR code for a new device, running as the service's dynamic user so the
+# database never gains root-owned files. Usage: sudo partslab-pair [--url https://host.tailnet.ts.net]
+set -eu
+[ -r /etc/default/partslab ] && . /etc/default/partslab
+URL="${PARTSLAB_PUBLIC_URL:-}"
+if [ "${1:-}" = "--url" ] && [ -n "${2:-}" ]; then URL="$2"; fi
+if [ -z "$URL" ]; then
+  echo "Set PARTSLAB_PUBLIC_URL in /etc/default/partslab or pass --url https://<host>.<tailnet>.ts.net" >&2
+  exit 1
+fi
+exec systemd-run --quiet --pipe --wait --collect \
+  -p DynamicUser=yes -p User=partslabd -p StateDirectory=partslab \
+  -E PARTSLAB_DATA_DIR=/var/lib/partslab -E RUST_LOG=warn \
+  /usr/bin/partslabd pair --url "$URL"

@@ -1,7 +1,7 @@
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use partslab_core::{db, server::ServerCore, system_wall_clock};
-use partslab_server::{auth, backup, router, AppState};
+use partslab_server::{AppState, auth, backup, router};
 use rusqlite::Connection;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -58,7 +58,9 @@ fn open_db(data_dir: &PathBuf) -> Result<Connection> {
 #[tokio::main]
 async fn main() -> Result<()> {
     tracing_subscriber::fmt()
-        .with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info,tower_http=info".into()))
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info,tower_http=info".into()),
+        )
         .init();
     let cli = Cli::parse();
     match cli.cmd {
@@ -69,7 +71,9 @@ async fn main() -> Result<()> {
             let link = format!("{}/#/pair?code={}", url.trim_end_matches('/'), code);
             let qr = qrcode::QrCode::new(link.as_bytes()).map_err(|e| anyhow::anyhow!("qr: {e:?}"))?;
             let art = qr.render::<qrcode::render::unicode::Dense1x2>().quiet_zone(true).build();
-            println!("{art}\nScan with the phone camera, or open:\n  {link}\nCode: {code} (valid 10 minutes, single use)");
+            println!(
+                "{art}\nScan with the phone camera, or open:\n  {link}\nCode: {code} (valid 10 minutes, single use)"
+            );
         }
         Cmd::Backup { out } => {
             let conn = open_db(&cli.data_dir)?;
@@ -87,7 +91,9 @@ async fn main() -> Result<()> {
             let listener = tokio::net::TcpListener::bind(&listen).await.with_context(|| format!("bind {listen}"))?;
             tracing::info!("partslabd listening on {listen}");
             axum::serve(listener, app)
-                .with_graceful_shutdown(async { let _ = tokio::signal::ctrl_c().await; })
+                .with_graceful_shutdown(async {
+                    let _ = tokio::signal::ctrl_c().await;
+                })
                 .await?;
         }
     }

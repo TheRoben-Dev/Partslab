@@ -4,6 +4,8 @@ Offline-first home inventory for PC parts and everything else in the house. Ever
 full local copy and works without network; changes sync through a small self-hosted server on
 your LAN / Tailscale. No cloud services.
 
+[![CI](https://github.com/TheRoben-Dev/partslab/actions/workflows/ci.yml/badge.svg)](https://github.com/TheRoben-Dev/partslab/actions/workflows/ci.yml)
+
 **Status:** foundations. Sync engine, schema and server are done and tested; the web (PWA) and
 desktop (Tauri) UIs are next. See [docs/architecture.md](docs/architecture.md) and
 [docs/sync-protocol.md](docs/sync-protocol.md).
@@ -25,13 +27,12 @@ certificates enabled for your tailnet (admin console → DNS → HTTPS Certifica
 ### Option A: .deb (systemd, hardened)
 
 ```bash
-# 1. Build the package (until CI publishes one). Needs Rust: https://rustup.rs
-sudo apt install -y build-essential
-cargo install cargo-deb
-cargo deb -p partslab-server            # → target/debian/partslab-server_*.deb
+# 1. Get the package: download the `partslab-server-deb-amd64` (or -arm64) artifact from the
+#    latest green CI run on main (Actions tab), or build it yourself (needs https://rustup.rs):
+#    sudo apt install -y build-essential && cargo install cargo-deb && cargo deb -p partslab-server
 
 # 2. Install: creates and starts partslabd.service on 127.0.0.1:8787
-sudo apt install ./target/debian/partslab-server_*_amd64.deb
+sudo apt install ./partslab-server_*_amd64.deb
 systemctl status partslabd
 
 # 3. HTTPS on your tailnet (camera scanning needs a secure context)
@@ -40,12 +41,11 @@ tailscale serve status                   # shows https://<host>.<tailnet>.ts.net
 
 # 4. Set the public URL once, then pair your first device
 echo 'PARTSLAB_PUBLIC_URL=https://<host>.<tailnet>.ts.net' | sudo tee -a /etc/default/partslab
-sudo systemctl restart partslabd
-sudo partslabd --data-dir /var/lib/partslab pair --url https://<host>.<tailnet>.ts.net
+sudo partslab-pair       # runs as the service's sandboxed user, prints the QR
 ```
 
 Scan the QR with the phone camera (or open the link on the desktop) to pair. Codes are single
-use and expire after 10 minutes; run `pair` again for each device.
+use and expire after 10 minutes; run `partslab-pair` again for each device.
 
 Data lives in `/var/lib/partslab`. A verified backup is written to `/var/lib/partslab-backup`
 every 24 h; point restic at that folder:

@@ -6,9 +6,9 @@ use crate::error::Result;
 use crate::hlc::{Clock, Hlc, MAX_DRIFT_MS};
 use crate::op::*;
 use crate::store::{self, FieldVersion};
-use crate::{new_id, schema, WallClock};
-use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
-use serde_json::{json, Value};
+use crate::{WallClock, new_id, schema};
+use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
+use serde_json::{Value, json};
 
 /// Device id used for ops the server itself generates (conflict records).
 pub const SERVER_DEVICE: &str = "server";
@@ -23,10 +23,7 @@ pub struct ServerCore {
 impl ServerCore {
     pub fn open(conn: Connection, wall: WallClock) -> Result<Self> {
         crate::db::init_server(&conn)?;
-        let last: Option<String> = conn
-            .query_row("SELECT max(hlc) FROM ops", [], |r| r.get(0))
-            .optional()?
-            .flatten();
+        let last: Option<String> = conn.query_row("SELECT max(hlc) FROM ops", [], |r| r.get(0)).optional()?.flatten();
         let last = last.map(|s| Hlc::parse(&s)).transpose()?;
         let mut clock = Clock::resume(SERVER_DEVICE, last.as_ref());
         clock.observe(&clock.last(), wall());
@@ -48,8 +45,10 @@ impl ServerCore {
                 if op.device_id != device_id {
                     break 'status OpStatus::Rejected { reason: "device_id does not match token".into() };
                 }
-                let exists: bool = tx.query_row("SELECT 1 FROM ops WHERE op_id = ?1", [&op.op_id], |_| Ok(true))
-                    .optional()?.unwrap_or(false);
+                let exists: bool = tx
+                    .query_row("SELECT 1 FROM ops WHERE op_id = ?1", [&op.op_id], |_| Ok(true))
+                    .optional()?
+                    .unwrap_or(false);
                 if exists {
                     break 'status OpStatus::Duplicate;
                 }
@@ -78,10 +77,7 @@ impl ServerCore {
             };
             results.push(OpResult { op_id: op.op_id.clone(), status });
         }
-        tx.execute(
-            "UPDATE devices SET last_seen_at = ?1 WHERE id = ?2",
-            params![wall as i64, device_id],
-        )?;
+        tx.execute("UPDATE devices SET last_seen_at = ?1 WHERE id = ?2", params![wall as i64, device_id])?;
         tx.commit()?;
         Ok(PushResponse { results, server_hlc: self.clock.last() })
     }
@@ -94,9 +90,16 @@ impl ServerCore {
         )?;
         let rows = stmt.query_map(params![after, (limit + 1) as i64], |r| {
             Ok((
-                r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?,
-                r.get::<_, String>(4)?, r.get::<_, String>(5)?, r.get::<_, String>(6)?, r.get::<_, String>(7)?,
-                r.get::<_, Option<String>>(8)?, r.get::<_, Option<String>>(9)?,
+                r.get::<_, i64>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, String>(2)?,
+                r.get::<_, String>(3)?,
+                r.get::<_, String>(4)?,
+                r.get::<_, String>(5)?,
+                r.get::<_, String>(6)?,
+                r.get::<_, String>(7)?,
+                r.get::<_, Option<String>>(8)?,
+                r.get::<_, Option<String>>(9)?,
             ))
         })?;
         let mut ops = Vec::new();
@@ -109,7 +112,10 @@ impl ServerCore {
                     prev: prev.map(|p| Hlc::parse(&p)).transpose()?,
                 },
             };
-            ops.push(SeqOp { seq, op: Op { op_id, device_id, hlc: Hlc::parse(&hlc)?, entity, entity_id, field, kind } });
+            ops.push(SeqOp {
+                seq,
+                op: Op { op_id, device_id, hlc: Hlc::parse(&hlc)?, entity, entity_id, field, kind },
+            });
         }
         let has_more = ops.len() > limit;
         ops.truncate(limit);
@@ -130,8 +136,19 @@ fn append(conn: &Connection, op: &Op, user_id: Option<&str>, wall: u64) -> Resul
     conn.execute(
         "INSERT INTO ops(op_id, device_id, user_id, hlc, entity, entity_id, field, kind, value, prev_hlc, received_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
-        params![op.op_id, op.device_id, user_id, op.hlc.encode(), op.entity, op.entity_id, op.field,
-                kind, value, prev, wall as i64],
+        params![
+            op.op_id,
+            op.device_id,
+            user_id,
+            op.hlc.encode(),
+            op.entity,
+            op.entity_id,
+            op.field,
+            kind,
+            value,
+            prev,
+            wall as i64
+        ],
     )?;
     Ok(conn.last_insert_rowid())
 }
@@ -147,9 +164,7 @@ fn detect_conflict(conn: &Connection, op: &Op) -> Result<Option<(FieldVersion, F
     let Some(cur) = store::field_version(conn, &op.entity, &op.entity_id, &op.field)? else {
         return Ok(None);
     };
-    let concurrent = cur.device_id != op.device_id
-        && cur.device_id != SERVER_DEVICE
-        && prev.as_ref() != Some(&cur.hlc);
+    let concurrent = cur.device_id != op.device_id && cur.device_id != SERVER_DEVICE && prev.as_ref() != Some(&cur.hlc);
     if !concurrent || &cur.value == value {
         return Ok(None);
     }
@@ -164,7 +179,14 @@ fn detect_conflict(conn: &Connection, op: &Op) -> Result<Option<(FieldVersion, F
 
 /// Writes the conflict as server-authored ops so every device receives it through the log.
 /// One open conflict per field: a repeat updates it instead of stacking duplicates.
-fn record_conflict(conn: &Connection, clock: &mut Clock, wall: u64, op: &Op, winner: FieldVersion, loser: FieldVersion) -> Result<()> {
+fn record_conflict(
+    conn: &Connection,
+    clock: &mut Clock,
+    wall: u64,
+    op: &Op,
+    winner: FieldVersion,
+    loser: FieldVersion,
+) -> Result<()> {
     let existing: Option<String> = conn
         .query_row(
             "SELECT id FROM conflicts WHERE entity = ?1 AND entity_id = ?2 AND field = ?3

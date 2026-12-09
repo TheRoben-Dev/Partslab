@@ -13,6 +13,7 @@ RestartSec=3
 
 # Data in /var/lib/partslab, backups in /var/lib/partslab-backup (point restic at it).
 DynamicUser=yes
+User=partslabd
 StateDirectory=partslab partslab-backup
 StateDirectoryMode=0750
 Environment=PARTSLAB_DATA_DIR=/var/lib/partslab

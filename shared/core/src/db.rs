@@ -9,9 +9,7 @@ pub const CLIENT_SQL: &str = include_str!("../../schema/002_client.sql");
 pub const SCHEMA_VERSION: i64 = 1;
 
 fn tune(conn: &Connection) -> Result<()> {
-    conn.execute_batch(
-        "PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000; PRAGMA temp_store = MEMORY;",
-    )?;
+    conn.execute_batch("PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000; PRAGMA temp_store = MEMORY;")?;
     Ok(())
 }
 
@@ -32,9 +30,7 @@ pub fn init_client(conn: &Connection) -> Result<()> {
 }
 
 pub fn get_meta(conn: &Connection, key: &str) -> Result<Option<String>> {
-    Ok(conn
-        .query_row("SELECT value FROM meta WHERE key = ?1", [key], |r| r.get(0))
-        .optional()?)
+    Ok(conn.query_row("SELECT value FROM meta WHERE key = ?1", [key], |r| r.get(0)).optional()?)
 }
 
 pub fn set_meta(conn: &Connection, key: &str, value: &str) -> Result<()> {

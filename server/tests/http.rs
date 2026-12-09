@@ -1,7 +1,11 @@
-use axum::{body::Body, http::{Request, StatusCode}, Router};
+use axum::{
+    Router,
+    body::Body,
+    http::{Request, StatusCode},
+};
 use http_body_util::BodyExt;
 use partslab_core::{client::Replica, op::*, server::ServerCore, system_wall_clock};
-use partslab_server::{auth, router, AppState, PairResponse};
+use partslab_server::{AppState, PairResponse, auth, router};
 use rusqlite::Connection;
 use serde_json::json;
 use std::sync::{Arc, Mutex};
@@ -24,14 +28,27 @@ mod tempdir {
         }
     }
     impl Drop for Dir {
-        fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.0); }
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
     }
 }
 
-async fn call(app: &Router, method: &str, uri: &str, token: Option<&str>, body: Option<Vec<u8>>, json_body: bool) -> (StatusCode, Vec<u8>) {
+async fn call(
+    app: &Router,
+    method: &str,
+    uri: &str,
+    token: Option<&str>,
+    body: Option<Vec<u8>>,
+    json_body: bool,
+) -> (StatusCode, Vec<u8>) {
     let mut req = Request::builder().method(method).uri(uri);
-    if let Some(t) = token { req = req.header("authorization", format!("Bearer {t}")); }
-    if json_body { req = req.header("content-type", "application/json"); }
+    if let Some(t) = token {
+        req = req.header("authorization", format!("Bearer {t}"));
+    }
+    if json_body {
+        req = req.header("content-type", "application/json");
+    }
     let resp = app.clone().oneshot(req.body(body.map(Body::from).unwrap_or_else(Body::empty)).unwrap()).await.unwrap();
     let status = resp.status();
     (status, resp.into_body().collect().await.unwrap().to_bytes().to_vec())
@@ -80,7 +97,8 @@ async fn pair_push_pull_roundtrip_between_two_devices() {
     assert_eq!(pulled.ops.len(), 3);
     let mut d = Replica::open(Connection::open_in_memory().unwrap(), &desk.device_id, system_wall_clock()).unwrap();
     d.apply_remote(&pulled).unwrap();
-    let (name, qty): (String, i64) = d.conn.query_row("SELECT name, qty FROM items WHERE id = ?1", [&id], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+    let (name, qty): (String, i64) =
+        d.conn.query_row("SELECT name, qty FROM items WHERE id = ?1", [&id], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
     assert_eq!((name.as_str(), qty), ("RTX 3070", 1));
 }
 
@@ -92,12 +110,18 @@ async fn blobs_are_content_addressed_and_authenticated() {
     let sha = auth::sha256_hex(&data);
     let uri = format!("/api/v1/blobs/{sha}");
     assert_eq!(call(&app, "PUT", &uri, None, Some(data.clone()), false).await.0, StatusCode::UNAUTHORIZED);
-    assert_eq!(call(&app, "PUT", &uri, Some(&dev.token), Some(b"tampered".to_vec()), false).await.0, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        call(&app, "PUT", &uri, Some(&dev.token), Some(b"tampered".to_vec()), false).await.0,
+        StatusCode::BAD_REQUEST
+    );
     assert_eq!(call(&app, "PUT", &uri, Some(&dev.token), Some(data.clone()), false).await.0, StatusCode::CREATED);
     assert_eq!(call(&app, "PUT", &uri, Some(&dev.token), Some(data.clone()), false).await.0, StatusCode::OK);
     let (s, got) = call(&app, "GET", &uri, Some(&dev.token), None, false).await;
     assert_eq!((s, got), (StatusCode::OK, data));
-    assert_eq!(call(&app, "GET", "/api/v1/blobs/..%2F..%2Fetc%2Fpasswd", Some(&dev.token), None, false).await.0, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        call(&app, "GET", "/api/v1/blobs/..%2F..%2Fetc%2Fpasswd", Some(&dev.token), None, false).await.0,
+        StatusCode::BAD_REQUEST
+    );
 }
 
 #[tokio::test]

@@ -4,12 +4,12 @@ pub mod auth;
 pub mod backup;
 
 use axum::{
+    Json, Router,
     body::Bytes,
     extract::{DefaultBodyLimit, Path, Query, State},
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
     routing::{get, post, put},
-    Json, Router,
 };
 use partslab_core::op::{PullResponse, PushRequest, PushResponse};
 use partslab_core::server::ServerCore;
@@ -105,7 +105,11 @@ async fn pair(State(state): State<Shared>, Json(req): Json<PairRequest>) -> ApiR
     .await
 }
 
-async fn push(State(state): State<Shared>, headers: HeaderMap, Json(req): Json<PushRequest>) -> ApiResult<Json<PushResponse>> {
+async fn push(
+    State(state): State<Shared>,
+    headers: HeaderMap,
+    Json(req): Json<PushRequest>,
+) -> ApiResult<Json<PushResponse>> {
     let token = auth::bearer(&headers)?;
     if req.ops.len() > 5000 {
         return Err(ApiError(StatusCode::PAYLOAD_TOO_LARGE, "max 5000 ops per push".into()));
@@ -127,7 +131,11 @@ struct PullQuery {
     limit: Option<usize>,
 }
 
-async fn pull(State(state): State<Shared>, headers: HeaderMap, Query(q): Query<PullQuery>) -> ApiResult<Json<PullResponse>> {
+async fn pull(
+    State(state): State<Shared>,
+    headers: HeaderMap,
+    Query(q): Query<PullQuery>,
+) -> ApiResult<Json<PullResponse>> {
     let token = auth::bearer(&headers)?;
     blocking(&state, move |core| {
         let dev = auth::authenticate(&core.conn, &token)?;
@@ -147,7 +155,12 @@ fn blob_path(state: &AppState, sha: &str) -> ApiResult<PathBuf> {
     Ok(state.data_dir.join("blobs").join(&sha[..2]).join(sha))
 }
 
-async fn put_blob(State(state): State<Shared>, headers: HeaderMap, Path(sha): Path<String>, body: Bytes) -> ApiResult<StatusCode> {
+async fn put_blob(
+    State(state): State<Shared>,
+    headers: HeaderMap,
+    Path(sha): Path<String>,
+    body: Bytes,
+) -> ApiResult<StatusCode> {
     let token = auth::bearer(&headers)?;
     blocking(&state, move |core| auth::authenticate(&core.conn, &token).map(|_| ())).await?;
     let path = blob_path(&state, &sha)?;
@@ -170,10 +183,7 @@ async fn get_blob(State(state): State<Shared>, headers: HeaderMap, Path(sha): Pa
     blocking(&state, move |core| auth::authenticate(&core.conn, &token).map(|_| ())).await?;
     let path = blob_path(&state, &sha)?;
     match tokio::fs::read(&path).await {
-        Ok(bytes) => Ok((
-            [("cache-control", "private, max-age=31536000, immutable")],
-            bytes,
-        ).into_response()),
+        Ok(bytes) => Ok(([("cache-control", "private, max-age=31536000, immutable")], bytes).into_response()),
         Err(_) => Err(ApiError(StatusCode::NOT_FOUND, "no such blob".into())),
     }
 }
