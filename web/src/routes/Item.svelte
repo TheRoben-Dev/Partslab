@@ -3,6 +3,7 @@
   import { go, route } from '../lib/router.svelte';
   import { shortDevice } from '../lib/format';
   import Attachments from '../lib/Attachments.svelte';
+  import ItemRecords from '../lib/ItemRecords.svelte';
   import type { Category, ItemDetail, Location, SpecField } from '../worker/queries';
 
   let { id }: { id: string | null } = $props();
@@ -249,8 +250,12 @@
     </div>
 
     <div class="field"><label for="notes">Notes</label><textarea id="notes" bind:value={form.notes}></textarea></div>
+  </form>
 
-    {#if id}
+  {#if id}
+    <div class="stack after">
+      <ItemRecords itemId={id} stock={form.tracking === 'stock'} onHand={detail?.item.qty ?? 0} />
+
       <h3>Photos &amp; files</h3>
       <Attachments ownerType="item" ownerId={id} />
 
@@ -261,12 +266,13 @@
         {/each}
       </ul>
       <div class="row"><span class="spacer"></span><button type="button" class="danger" onclick={remove}>Delete item</button></div>
-    {/if}
-  </form>
+    </div>
+  {/if}
 {/if}
 
 <style>
   .head { align-items: flex-end; }
+  .after { margin-top: 1rem; }
   .wide { grid-column: 1 / -1; }
   .qtybar { gap: .5rem; padding: .6rem .75rem; flex-wrap: wrap; }
   .qty { font-size: 1.6rem; font-weight: 700; min-width: 3ch; }

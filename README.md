@@ -16,9 +16,12 @@ _Last updated: 2026-12-09. This section is kept current with every PR._
 | 2a. Svelte PWA: SQLite-wasm local store, TS merge engine (conformance-tested against Rust), pairing, sync indicator, items/locations/categories, spec search | ✅ done (PR #2) |
 | 2b. PWA: barcode/QR scanning, label PDFs (A4 sheets), photos + attachments | ✅ done (PR #3) |
 | 3. Tauri desktop app (Windows/macOS/Linux, Steam Deck / ROG Ally) | planned |
-| 4. v1.0: loans + reminders, warranty/RMA alerts, low-stock alerts, insurance export, bin moves, CSV import, OpenAPI, multi-user roles | planned |
+| 4a. v1.0: purchases + warranty, RMA cases, loans with due dates + reminders, low-stock alerts, Alerts screen, local notifications, `is:` search filters | 🔄 in review (PR #4) |
+| 4b. v1.0: move a whole bin, CSV import, insurance export (CSV + PDF) | next (PR #5) |
+| 4c. v1.0: REST API with OpenAPI docs, multi-user with roles | planned (PR #6) |
 
-**MVP complete (all 6 MVP features).** Next: v1.0 features or the Tauri desktop app.
+**MVP complete (all 6 MVP features).** Roben chose v1.0 features before the Tauri desktop app;
+v1.0 is being built in three PRs (4a, 4b, 4c above).
 
 **Working now:** `partslabd` (QR pairing, push/pull sync, content-addressed blobs, nightly
 backup), `.deb` + Docker image for amd64/arm64 built and smoke-tested in CI. The
@@ -30,11 +33,19 @@ every device keeps a full copy), camera scanning (native BarcodeDetector, self-h
 fallback; scan a bin to see its contents, unknown barcode → new item), and A4 QR label PDFs
 (4 Avery-style presets, partly-used sheets, printer nudge). CI also asserts the app never
 contacts any host other than your server.
+v1.0 so far (PR #4): per item purchases (price with currency, store, order number, warranty
+end with +1/2/3/5 y shortcuts, receipt files), RMA cases with a status flow, loans (who, due
+date, reminder time; lending counted stock takes it off the shelf as a qty delta and returning
+puts it back), an Alerts screen with a header badge (overdue/due loans, reminders, warranties
+ending within 30 days, low stock, open RMAs), optional browser notifications, and search
+filters `is:low`, `is:lent`, `is:rma`, `is:warranty`, `is:expired`.
 
 **Decisions taken (defaults, open to change):** amd64 Ubuntu 24.04 host; single user with a
 multi-user-ready schema; PWA first; A4 sticker sheets + QR; PWA stores data in SQLite-wasm on
 OPFS; edit-vs-delete is not flagged as a conflict (delete wins, edit is kept for restore);
-nothing is pushed to a container registry (would be a cloud dependency).
+nothing is pushed to a container registry (would be a cloud dependency); notifications are
+local (Notification API, computed on the device) with no Web Push, because Web Push relays
+through Google/Apple/Mozilla servers. The trade-off: they only fire while Partslab is open.
 
 Design docs: [docs/architecture.md](docs/architecture.md) ·
 [docs/sync-protocol.md](docs/sync-protocol.md)

@@ -3,6 +3,8 @@
 // sends RPCs; all reads/writes happen here so the UI never blocks on SQLite.
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
 import { WasmDb } from '../engine/db';
+import { computeAlerts } from '../engine/alerts';
+import { lend, returnLoan, type LendFields } from '../engine/loans';
 import { assignCodes, resolveScan } from '../engine/codes';
 import { newId } from '../engine/replica';
 import { getBlob, hasBlob, initBlobs, putBlob, sha256Hex } from './blobs';
@@ -51,6 +53,7 @@ function status(): SyncStatus {
     lastSyncAt: Number(getState(db, 'last_sync_at')) || null,
     lastError: getState(db, 'last_error') || null,
     persistent,
+    alerts: computeAlerts(db).filter((a) => a.severity !== 'low').length,
   };
 }
 
@@ -228,6 +231,10 @@ const api = {
   readBlob,
   resolveScan: (text: string) => resolveScan(replica.db, text),
   labelEntries,
+  alerts: () => computeAlerts(replica.db),
+  itemRecords: (itemId: string) => q.itemRecords(replica.db, itemId),
+  lend: (itemId: string, fields: LendFields) => mutate(() => lend(replica, itemId, fields)),
+  returnLoan: (loanId: string) => mutate(() => returnLoan(replica, loanId)),
   newId: () => newId(),
 };
 

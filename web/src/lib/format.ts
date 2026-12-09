@@ -48,3 +48,33 @@ export function specChips(json: string | null, max = 4): string[] {
     return [];
   }
 }
+
+/** "5499.5" / "5 499,50" → 549950 cents; null when empty or not a number. */
+export function parseMoney(s: unknown): number | null {
+  const t = String(s ?? '').trim().replace(/[\s ']/g, '');
+  if (!t) return null;
+  // The last , or . followed by 1-2 digits is the decimal separator; any other separators group thousands.
+  const m = /^(.*?)[.,](\d{1,2})$/.exec(t);
+  const whole = (m ? m[1] : t).replace(/[.,]/g, '');
+  if (!/^-?\d+$/.test(whole)) return null;
+  const frac = m ? m[2].padEnd(2, '0') : '00';
+  return Number(whole) * 100 + Math.sign(Number(whole) || 1) * Number(frac);
+}
+
+export function money(cents: number | null, currency: string | null): string {
+  if (cents == null) return '';
+  try {
+    return new Intl.NumberFormat(undefined, { style: 'currency', currency: currency || 'EUR' }).format(cents / 100);
+  } catch {
+    return `${(cents / 100).toFixed(2)} ${currency ?? ''}`.trim();
+  }
+}
+
+export const today = () => new Date().toISOString().slice(0, 10);
+
+/** ISO date + whole years, e.g. warranty length from the purchase date. */
+export function addYears(iso: string, years: number): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCFullYear(d.getUTCFullYear() + years);
+  return d.toISOString().slice(0, 10);
+}

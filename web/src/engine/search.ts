@@ -20,7 +20,19 @@ export interface ParsedQuery {
   terms: string[];
   numeric: { cmp: Cmp; value: number; unit: string }[];
   location?: string;
+  /** `is:low`, `is:lent`, `is:rma`, `is:warranty` (under warranty), `is:expired` (warranty ended). */
+  flags?: string[];
 }
+
+export const FLAGS: Record<string, string> = {
+  low: `i.tracking = 'stock' AND i.low_stock_threshold IS NOT NULL AND COALESCE(i.qty, 0) <= i.low_stock_threshold`,
+  lent: `EXISTS (SELECT 1 FROM loans x WHERE x.item_id = i.id AND x.deleted = 0 AND x.returned_on IS NULL)`,
+  rma: `EXISTS (SELECT 1 FROM rmas x WHERE x.item_id = i.id AND x.deleted = 0
+          AND COALESCE(x.status, 'open') NOT IN ('closed', 'refunded', 'replaced', 'denied'))`,
+  warranty: `EXISTS (SELECT 1 FROM purchases x WHERE x.item_id = i.id AND x.deleted = 0 AND x.warranty_until >= date('now'))`,
+  expired: `EXISTS (SELECT 1 FROM purchases x WHERE x.item_id = i.id AND x.deleted = 0 AND x.warranty_until < date('now'))
+            AND NOT EXISTS (SELECT 1 FROM purchases x WHERE x.item_id = i.id AND x.deleted = 0 AND x.warranty_until >= date('now'))`,
+};
 
 export function parseQuery(q: string): ParsedQuery {
   let s = q.trim().toLowerCase();
@@ -37,6 +49,11 @@ export function parseQuery(q: string): ParsedQuery {
     if (t === 'in' && i < tokens.length - 1) {
       out.location = tokens.slice(i + 1).join(' ');
       break;
+    }
+    const f = /^is:([a-z]+)$/.exec(t);
+    if (f && f[1] in FLAGS) {
+      (out.flags ??= []).push(f[1]);
+      continue;
     }
     const m = /^(>=|<=|>|<|=)?(\d+(?:\.\d+)?)([a-z]+)$/.exec(t);
     if (m && m[3] in UNITS) {
@@ -88,6 +105,8 @@ export function search(db: Db, q: string, limit = 200): SearchRow[] {
     params.push(v);
     return `?${params.length}`;
   };
+
+  for (const f of p.flags ?? []) where.push(`(${FLAGS[f]})`);
 
   for (const term of p.terms) {
     const fts = bind(ftsPhrase(term));

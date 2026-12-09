@@ -10,6 +10,8 @@ export interface SyncStatus {
   lastSyncAt: number | null;
   lastError: string | null;
   persistent: boolean;
+  /** Open alerts that need attention (high + medium severity). */
+  alerts: number;
 }
 
 export type WorkerEvent = { event: 'changed' } | { event: 'status'; status: SyncStatus };

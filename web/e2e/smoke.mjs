@@ -1,7 +1,8 @@
 // End-to-end smoke test: real partslabd + built PWA + two headless Chrome profiles.
 // Usage: node e2e/smoke.mjs <path-to-partslabd> [--screens <dir>]
 // Covers: pairing, OPFS persistence, category presets, item create with specs, spec search,
-// two-device sync, offline edits with concurrent qty deltas, reconnect.
+// two-device sync, offline edits with concurrent qty deltas, reconnect, purchases/warranty,
+// stock loans and returns, alerts, is: search filters.
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -182,6 +183,48 @@ try {
   step('A reload: data persists in OPFS');
   await A.page.reload();
   await A.page.locator('.qty', { hasText: /^19$/ }).waitFor();
+
+  step('A: purchase with a warranty ending soon, lend 3 screws (overdue)');
+  const isoIn = (days) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+  await A.page.goto(ramUrl);
+  await A.page.getByRole('button', { name: 'Add purchase' }).click();
+  await A.page.locator('#p-price').fill('1299,90');
+  await A.page.locator('#p-store').fill('Local shop');
+  await A.page.locator('#p-w').fill(isoIn(10));
+  await A.page.getByRole('button', { name: 'Save purchase' }).click();
+  await A.page.locator('.chip', { hasText: 'warranty ends in 10 days' }).waitFor();
+  await A.page.goto(screwsUrl);
+  await A.page.getByRole('button', { name: 'Lend' }).click();
+  await A.page.locator('#l-who').fill('Alex');
+  await A.page.locator('#l-qty').fill('3');
+  await A.page.locator('#l-due').fill(isoIn(-1));
+  await A.page.locator('form button.primary', { hasText: 'Lend' }).click();
+  await A.page.locator('.qty', { hasText: /^16$/ }).waitFor();
+  await A.page.locator('.chip', { hasText: 'overdue' }).waitFor();
+  await shot(A.page, 'item-loan');
+  await synced(A.page);
+
+  step('B: alerts and is:lent search after sync');
+  await synced(B.page);
+  await B.page.goto(`${base}/#/alerts`);
+  await B.page.getByText('Alex is 1 day late returning it').waitFor({ timeout: 15_000 });
+  await B.page.getByText('Warranty ends in 10 days').waitFor();
+  await B.page.locator('header .chip', { hasText: '2 alerts' }).waitFor();
+  await shot(B.page, 'phone-alerts');
+  await B.page.goto(`${base}/#/`);
+  await searchFor(B.page, 'is:lent', 1);
+  await B.page.locator('.list .title', { hasText: 'standoff screws' }).waitFor();
+
+  step('B: screws returned → both back at 19');
+  await B.page.goto(screwsUrl.replace(/^.*#/, `${base}/#`));
+  await B.page.getByRole('button', { name: 'Mark returned' }).click();
+  await synced(B.page);
+  await synced(A.page);
+  for (const [n, p] of [['A', A.page], ['B', B.page]]) {
+    await p.locator('.qty', { hasText: /^19$/ }).waitFor({ timeout: 10_000 }).catch(async () => {
+      throw new Error(`${n} shows qty ${await p.locator('.qty').textContent()} after return`);
+    });
+  }
 
   if (external.length) throw new Error(`requests left the server origin:\n${external.join('\n')}`);
   const real = errors.filter((e) => !/Failed to load resource|ERR_INTERNET_DISCONNECTED|Failed to fetch/.test(e));

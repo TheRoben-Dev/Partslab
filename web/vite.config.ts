@@ -32,6 +32,8 @@ export default defineConfig({
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         navigateFallback: 'index.html',
         navigateFallbackDenylist: [/^\/api\//, /^\/healthz/],
+        // Tapping a local alert notification opens the item (no push service involved).
+        importScripts: ['sw-notify.js'],
       },
     }),
   ],
