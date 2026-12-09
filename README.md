@@ -16,8 +16,8 @@ _Last updated: 2026-12-09. This section is kept current with every PR._
 | 2a. Svelte PWA: SQLite-wasm local store, TS merge engine (conformance-tested against Rust), pairing, sync indicator, items/locations/categories, spec search | ✅ done (PR #2) |
 | 2b. PWA: barcode/QR scanning, label PDFs (A4 sheets), photos + attachments | ✅ done (PR #3) |
 | 3. Tauri desktop app (Windows/macOS/Linux, Steam Deck / ROG Ally) | planned |
-| 4a. v1.0: purchases + warranty, RMA cases, loans with due dates + reminders, low-stock alerts, Alerts screen, local notifications, `is:` search filters | 🔄 in review (PR #4) |
-| 4b. v1.0: move a whole bin, CSV import, insurance export (CSV + PDF) | next (PR #5) |
+| 4a. v1.0: purchases + warranty, RMA cases, loans with due dates + reminders, low-stock alerts, Alerts screen, local notifications, `is:` search filters | ✅ done (PR #4) |
+| 4b. v1.0: move a whole bin, CSV import, insurance export (CSV + PDF) | 🔄 in progress (PR #5) |
 | 4c. v1.0: REST API with OpenAPI docs, multi-user with roles | planned (PR #6) |
 
 **MVP complete (all 6 MVP features).** Roben chose v1.0 features before the Tauri desktop app;
@@ -33,7 +33,7 @@ every device keeps a full copy), camera scanning (native BarcodeDetector, self-h
 fallback; scan a bin to see its contents, unknown barcode → new item), and A4 QR label PDFs
 (4 Avery-style presets, partly-used sheets, printer nudge). CI also asserts the app never
 contacts any host other than your server.
-v1.0 so far (PR #4): per item purchases (price with currency, store, order number, warranty
+v1.0 so far (PR #4, merged): per item purchases (price with currency, store, order number, warranty
 end with +1/2/3/5 y shortcuts, receipt files), RMA cases with a status flow, loans (who, due
 date, reminder time; lending counted stock takes it off the shelf as a qty delta and returning
 puts it back), an Alerts screen with a header badge (overdue/due loans, reminders, warranties
