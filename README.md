@@ -13,13 +13,16 @@ _Last updated: 2026-12-09. This section is kept current with every PR._
 | Phase | State |
 |---|---|
 | 1. Foundations: schema, sync engine + offline/conflict simulations, `partslabd` server, packaging, CI | ✅ done (PR #1) |
-| 2a. Svelte PWA: SQLite-wasm local store, TS merge engine (conformance-tested against Rust), pairing, sync indicator, items/locations/categories, spec search | 🚧 in progress on `web/pwa-foundation` |
+| 2a. Svelte PWA: SQLite-wasm local store, TS merge engine (conformance-tested against Rust), pairing, sync indicator, items/locations/categories, spec search | 🔍 in review (PR #2) |
 | 2b. PWA: barcode/QR scanning, label PDFs (A4 sheets), photos, conflict review screen | ⏭ next |
 | 3. Tauri desktop app (Windows/macOS/Linux, Steam Deck / ROG Ally) | planned |
 | 4. v1.0: loans + reminders, warranty/RMA alerts, low-stock alerts, insurance export, bin moves, CSV import, OpenAPI, multi-user roles | planned |
 
 **Working now:** `partslabd` (QR pairing, push/pull sync, content-addressed blobs, nightly
-backup), `.deb` + Docker image for amd64/arm64 built and smoke-tested in CI.
+backup), `.deb` + Docker image for amd64/arm64 built and smoke-tested in CI. With PR #2: the
+installable PWA served by `partslabd` (search, items with typed specs and stock counts, places
+tree, categories with spec fields, conflict review, pairing, sync status), checked end to end
+in CI with two Chrome profiles syncing through a real server, including offline edits.
 
 **Decisions taken (defaults, open to change):** amd64 Ubuntu 24.04 host; single user with a
 multi-user-ready schema; PWA first; A4 sticker sheets + QR; PWA stores data in SQLite-wasm on
@@ -35,7 +38,9 @@ Design docs: [docs/architecture.md](docs/architecture.md) ·
 shared/schema   SQL schema (shared by server + all clients)
 shared/core     Rust: HLC, ops, merge engine, sync loop  (+ offline/conflict simulations)
 server          partslabd: axum + SQLite, pairing, push/pull, blobs, backups
-web             Svelte PWA            (in progress)
+shared/types    generated: TS wire types + schema.json (from Rust)
+shared/fixtures generated: conformance fixtures (Rust → TS engine)
+web             Svelte 5 PWA: SQLite-wasm worker, TS merge engine, UI, e2e test
 desktop         Tauri 2 desktop app   (planned)
 packaging       systemd unit, /etc/default file, .deb metadata
 ```
@@ -99,5 +104,14 @@ sudo systemctl start partslabd
 ```bash
 cargo test                       # unit, simulation and HTTP tests
 cargo clippy --all-targets
+cargo run -p partslab-core --example codegen --features ts   # after changing ops/schema.rs
+PARTSLAB_WRITE_FIXTURES=1 cargo test -p partslab-core conformance   # after changing merge rules
+
+cd web && npm ci
+npm run check && npm test        # types, TS engine, conformance, search benchmark
+npm run build                    # → web/dist (shipped in the .deb and image)
+node e2e/smoke.mjs ../target/debug/partslabd   # real server + 2 Chrome profiles
+
 cargo run -p partslab-server -- --data-dir ./dev-data serve --web-dir ./web/dist
+npm run dev                      # Vite on :5173, proxies /api to :8787
 ```

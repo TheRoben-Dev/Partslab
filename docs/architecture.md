@@ -38,19 +38,25 @@ The "My setup" section was left blank, so these defaults are baked in:
   tables. A unit test fails if the Rust registry and the SQL drift apart.
 * **`server`** (`partslabd`): thin HTTP layer: pairing, push/pull, blobs, backups, serves the PWA.
   Binds to `127.0.0.1:8787`; `tailscale serve` terminates HTTPS (needed for camera scanning).
-* **`web`** (Svelte PWA): SQLite-wasm on OPFS as the local store (same SQL schema, FTS5 for
-  search). The merge engine is a small TypeScript port of `store.rs`, kept honest by
-  **conformance fixtures**: the Rust simulation exports op logs + expected table snapshots as
-  JSON and the TS test suite must reproduce them byte for byte. Wire types are generated from
-  the Rust structs (`ts-rs`) into `shared/types`.
+* **`web`** (Svelte 5 PWA): SQLite-wasm on OPFS (SAH-pool VFS, no COOP/COEP needed) in a
+  dedicated worker; the UI talks to it over a small RPC. The merge engine is a TypeScript port of
+  `store.rs`/`client.rs`, kept honest by **conformance fixtures**: the Rust tests export op logs +
+  expected table snapshots to `shared/fixtures/*.json` and the TS suite must reproduce them
+  exactly, in log order, reversed, and shuffled with duplicates. Wire types (`shared/types/*.ts`)
+  and the entity registry (`shared/types/schema.json`) are generated from Rust
+  (`cargo run -p partslab-core --example codegen --features ts`); CI fails if they drift.
+  The service worker precaches the app shell and `sqlite3.wasm`, so the app starts with no
+  network. `partslabd` serves the built app on the same origin.
 * **`desktop`** (Tauri 2): reuses the Svelte UI; local store and sync run in Rust through
   `partslab-core` directly (no TS port needed). Builds for Windows, macOS, Linux (AppImage for
   Steam Deck / ROG Ally on SteamOS or Bazzite; plain Windows build for a stock Ally).
 
 ### Why SQLite-wasm instead of IndexedDB
 One schema everywhere, real indexes and FTS5 for the <100 ms search target, and the same search
-SQL on every platform. OPFS is supported in current Safari, Chrome and Firefox. IndexedDB stays
-only for the device token (non-exportable) and as a fallback-free requirement check at startup.
+SQL on every platform. OPFS is supported in current Safari, Chrome and Firefox. The device token
+lives in the same OPFS database (`sync_state`): OPFS is origin-private, so this is the same
+protection IndexedDB would give. If OPFS is unavailable the app runs on a temporary in-memory DB
+and says so on the Sync screen.
 
 ## Data model
 
@@ -81,9 +87,10 @@ Query string → small parser → one SQL statement against the local DB:
 * `in garage` → recursive CTE over the location subtree whose name matches
 * `low`, `lent`, `warranty<30d` → saved filters for v1.0 alerts
 
-Expected size is thousands to tens of thousands of items; indexed FTS + `item_specs` lookups
-are single-digit milliseconds in SQLite-wasm at that size. A benchmark with 50k synthetic items
-goes into the web test suite.
+Measured in the web test suite (SQLite-wasm, Node, 20k synthetic items): median 2 to 44 ms per
+query, worst case a broad prefix like `part 1999` that matches every row. Phones are slower than
+the CI box, so that worst case is the one to watch; narrowing FTS by rank before sorting is the
+planned fix if it shows up.
 
 ## Scanning and labels
 

@@ -1,0 +1,42 @@
+<script lang="ts">
+  import { db, sync } from '../lib/client.svelte';
+  import { timeAgo } from '../lib/format';
+
+  const s = $derived(sync.status);
+  let persisted = $state<boolean | null>(null);
+  $effect(() => {
+    navigator.storage?.persisted?.().then((p) => (persisted = p));
+  });
+</script>
+
+<h1>Sync</h1>
+{#if s}
+  <div class="card">
+    <dl>
+      <dt>Status</dt><dd>{!s.paired ? 'Not paired' : s.syncing ? 'Syncing…' : s.lastError ? 'Error' : s.online ? 'Online' : 'Offline'}</dd>
+      <dt>Server</dt><dd class="mono">{s.serverUrl ?? '—'}</dd>
+      <dt>Last sync</dt><dd>{timeAgo(s.lastSyncAt)}</dd>
+      <dt>Pending changes</dt><dd>{s.pending}</dd>
+      <dt>Open conflicts</dt><dd>{#if s.conflicts}<a href="#/conflicts">{s.conflicts} to review</a>{:else}0{/if}</dd>
+      <dt>Device id</dt><dd class="mono small">{s.deviceId}</dd>
+      <dt>Local storage</dt><dd>{s.persistent ? 'SQLite on OPFS' : 'temporary (in memory). Data is lost on reload'}{persisted === false ? ' · browser may evict it under pressure' : ''}</dd>
+    </dl>
+    {#if s.lastError}<p class="err">{s.lastError}</p>{/if}
+    <div class="row">
+      <button class="primary" disabled={!s.paired || s.syncing} onclick={() => db.sync()}>Sync now</button>
+      <a class="btn" href="#/pair">{s.paired ? 'Re-pair' : 'Pair with server'}</a>
+      {#if persisted === false}<button onclick={async () => (persisted = (await navigator.storage.persist()) ?? false)}>Keep data permanently</button>{/if}
+    </div>
+  </div>
+{/if}
+
+<h3>Keyboard</h3>
+<p class="muted"><kbd>/</kbd> or <kbd>Ctrl K</kbd> search · <kbd>↑</kbd><kbd>↓</kbd> <kbd>Enter</kbd> open result · <kbd>n</kbd> new item · <kbd>Ctrl S</kbd> save · <kbd>Esc</kbd> back</p>
+
+<style>
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: .4rem 1rem; margin: 0 0 1rem; }
+  dt { color: var(--muted); }
+  dd { margin: 0; overflow-wrap: anywhere; }
+  .small { font-size: .78rem; }
+  .err { color: var(--danger); }
+</style>

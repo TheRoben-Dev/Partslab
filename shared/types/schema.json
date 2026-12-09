@@ -1,0 +1,412 @@
+{
+  "entities": [
+    {
+      "client_fields": [],
+      "fields": [
+        [
+          "parent_id",
+          "text"
+        ],
+        [
+          "name",
+          "text"
+        ],
+        [
+          "kind",
+          "text"
+        ],
+        [
+          "code",
+          "text"
+        ],
+        [
+          "notes",
+          "text"
+        ],
+        [
+          "sort",
+          "int"
+        ],
+        [
+          "deleted",
+          "bool"
+        ]
+      ],
+      "has_specs": false,
+      "name": "location",
+      "server_owned": false,
+      "table": "locations"
+    },
+    {
+      "client_fields": [],
+      "fields": [
+        [
+          "parent_id",
+          "text"
+        ],
+        [
+          "name",
+          "text"
+        ],
+        [
+          "icon",
+          "text"
+        ],
+        [
+          "sort",
+          "int"
+        ],
+        [
+          "deleted",
+          "bool"
+        ]
+      ],
+      "has_specs": false,
+      "name": "category",
+      "server_owned": false,
+      "table": "categories"
+    },
+    {
+      "client_fields": [],
+      "fields": [
+        [
+          "category_id",
+          "text"
+        ],
+        [
+          "key",
+          "text"
+        ],
+        [
+          "label",
+          "text"
+        ],
+        [
+          "type",
+          "text"
+        ],
+        [
+          "unit",
+          "text"
+        ],
+        [
+          "options",
+          "json"
+        ],
+        [
+          "sort",
+          "int"
+        ],
+        [
+          "deleted",
+          "bool"
+        ]
+      ],
+      "has_specs": false,
+      "name": "spec_field",
+      "server_owned": false,
+      "table": "spec_fields"
+    },
+    {
+      "client_fields": [],
+      "fields": [
+        [
+          "name",
+          "text"
+        ],
+        [
+          "category_id",
+          "text"
+        ],
+        [
+          "location_id",
+          "text"
+        ],
+        [
+          "tracking",
+          "text"
+        ],
+        [
+          "serial",
+          "text"
+        ],
+        [
+          "barcode",
+          "text"
+        ],
+        [
+          "manufacturer",
+          "text"
+        ],
+        [
+          "model",
+          "text"
+        ],
+        [
+          "condition",
+          "text"
+        ],
+        [
+          "qty",
+          "counter"
+        ],
+        [
+          "low_stock_threshold",
+          "int"
+        ],
+        [
+          "label_code",
+          "text"
+        ],
+        [
+          "notes",
+          "text"
+        ],
+        [
+          "deleted",
+          "bool"
+        ]
+      ],
+      "has_specs": true,
+      "name": "item",
+      "server_owned": false,
+      "table": "items"
+    },
+    {
+      "client_fields": [],
+      "fields": [
+        [
+          "item_id",
+          "text"
+        ],
+        [
+          "price_cents",
+          "int"
+        ],
+        [
+          "currency",
+          "text"
+        ],
+        [
+          "store",
+          "text"
+        ],
+        [
+          "order_ref",
+          "text"
+        ],
+        [
+          "purchased_on",
+          "text"
+        ],
+        [
+          "warranty_until",
+          "text"
+        ],
+        [
+          "receipt_id",
+          "text"
+        ],
+        [
+          "notes",
+          "text"
+        ],
+        [
+          "deleted",
+          "bool"
+        ]
+      ],
+      "has_specs": false,
+      "name": "purchase",
+      "server_owned": false,
+      "table": "purchases"
+    },
+    {
+      "client_fields": [],
+      "fields": [
+        [
+          "item_id",
+          "text"
+        ],
+        [
+          "vendor",
+          "text"
+        ],
+        [
+          "rma_number",
+          "text"
+        ],
+        [
+          "status",
+          "text"
+        ],
+        [
+          "opened_on",
+          "text"
+        ],
+        [
+          "closed_on",
+          "text"
+        ],
+        [
+          "notes",
+          "text"
+        ],
+        [
+          "deleted",
+          "bool"
+        ]
+      ],
+      "has_specs": false,
+      "name": "rma",
+      "server_owned": false,
+      "table": "rmas"
+    },
+    {
+      "client_fields": [],
+      "fields": [
+        [
+          "item_id",
+          "text"
+        ],
+        [
+          "borrower",
+          "text"
+        ],
+        [
+          "qty",
+          "int"
+        ],
+        [
+          "lent_on",
+          "text"
+        ],
+        [
+          "due_on",
+          "text"
+        ],
+        [
+          "remind_at",
+          "text"
+        ],
+        [
+          "returned_on",
+          "text"
+        ],
+        [
+          "notes",
+          "text"
+        ],
+        [
+          "deleted",
+          "bool"
+        ]
+      ],
+      "has_specs": false,
+      "name": "loan",
+      "server_owned": false,
+      "table": "loans"
+    },
+    {
+      "client_fields": [],
+      "fields": [
+        [
+          "owner_type",
+          "text"
+        ],
+        [
+          "owner_id",
+          "text"
+        ],
+        [
+          "kind",
+          "text"
+        ],
+        [
+          "sha256",
+          "text"
+        ],
+        [
+          "mime",
+          "text"
+        ],
+        [
+          "size",
+          "int"
+        ],
+        [
+          "filename",
+          "text"
+        ],
+        [
+          "sort",
+          "int"
+        ],
+        [
+          "deleted",
+          "bool"
+        ]
+      ],
+      "has_specs": false,
+      "name": "attachment",
+      "server_owned": false,
+      "table": "attachments"
+    },
+    {
+      "client_fields": [
+        "status"
+      ],
+      "fields": [
+        [
+          "entity",
+          "text"
+        ],
+        [
+          "entity_id",
+          "text"
+        ],
+        [
+          "field",
+          "text"
+        ],
+        [
+          "winner_op",
+          "text"
+        ],
+        [
+          "winner_value",
+          "json"
+        ],
+        [
+          "winner_device",
+          "text"
+        ],
+        [
+          "loser_op",
+          "text"
+        ],
+        [
+          "loser_value",
+          "json"
+        ],
+        [
+          "loser_device",
+          "text"
+        ],
+        [
+          "status",
+          "text"
+        ],
+        [
+          "deleted",
+          "bool"
+        ]
+      ],
+      "has_specs": false,
+      "name": "conflict",
+      "server_owned": true,
+      "table": "conflicts"
+    }
+  ],
+  "version": 1
+}

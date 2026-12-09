@@ -103,6 +103,32 @@ async fn pair_push_pull_roundtrip_between_two_devices() {
 }
 
 #[tokio::test]
+async fn pairing_binds_a_client_generated_device_id() {
+    let (app, state, _dir) = app();
+    let code = {
+        let core = state.core.lock().unwrap();
+        let uid = auth::ensure_owner(&core.conn, "owner").unwrap();
+        auth::create_pairing_code(&core.conn, &uid).unwrap()
+    };
+    let my_id = partslab_core::new_id();
+    let body = |code: &str, id: &str| {
+        serde_json::to_vec(&json!({ "code": code, "device_name": "PWA", "device_id": id })).unwrap()
+    };
+    let (s, _) = call(&app, "POST", "/api/v1/pair", None, Some(body(&code, "not-a-uuid")), true).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    let (s, b) = call(&app, "POST", "/api/v1/pair", None, Some(body(&code, &my_id)), true).await;
+    assert_eq!(s, StatusCode::OK);
+    let resp: PairResponse = serde_json::from_slice(&b).unwrap();
+    assert_eq!(resp.device_id, my_id);
+    let code2 = {
+        let core = state.core.lock().unwrap();
+        auth::create_pairing_code(&core.conn, &resp.user_id).unwrap()
+    };
+    let (s, _) = call(&app, "POST", "/api/v1/pair", None, Some(body(&code2, &my_id)), true).await;
+    assert_eq!(s, StatusCode::CONFLICT, "cannot hijack an existing device id");
+}
+
+#[tokio::test]
 async fn blobs_are_content_addressed_and_authenticated() {
     let (app, state, _dir) = app();
     let dev = pair(&app, &state, "Phone").await;

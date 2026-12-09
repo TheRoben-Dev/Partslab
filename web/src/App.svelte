@@ -1,0 +1,116 @@
+<script lang="ts">
+  import { route, go } from './lib/router.svelte';
+  import SyncPill from './lib/SyncPill.svelte';
+  import Search from './routes/Search.svelte';
+  import ItemPage from './routes/Item.svelte';
+  import Locations from './routes/Locations.svelte';
+  import Categories from './routes/Categories.svelte';
+  import Conflicts from './routes/Conflicts.svelte';
+  import Pair from './routes/Pair.svelte';
+  import Settings from './routes/Settings.svelte';
+  import { sync } from './lib/client.svelte';
+
+  const nav = [
+    { href: '#/', label: 'Search', icon: '⌕', match: (p: string) => p === '/' },
+    { href: '#/locations', label: 'Places', icon: '▦', match: (p: string) => p.startsWith('/loc') },
+    { href: '#/new', label: 'Add', icon: '+', match: (p: string) => p === '/new', primary: true },
+    { href: '#/categories', label: 'Types', icon: '◈', match: (p: string) => p.startsWith('/categories') },
+    { href: '#/settings', label: 'Sync', icon: '⇅', match: (p: string) => ['/settings', '/pair', '/conflicts'].includes(p) },
+  ];
+
+  function onKey(e: KeyboardEvent) {
+    const t = e.target as HTMLElement;
+    const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName) || t.isContentEditable;
+    if ((e.key === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && !typing)) {
+      e.preventDefault();
+      if (route.path !== '/') go('/');
+      queueMicrotask(() => document.querySelector<HTMLInputElement>('#search')?.focus());
+    } else if (!typing && e.key === 'n' && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      go('/new');
+    } else if (e.key === 'Escape' && route.path !== '/') {
+      if (typing) t.blur();
+      else history.back();
+    }
+  }
+</script>
+
+<svelte:window onkeydown={onKey} />
+
+<div class="shell">
+  <header>
+    <a class="brand mono" href="#/">parts<span>lab</span></a>
+    <span class="spacer"></span>
+    {#if (sync.status?.conflicts ?? 0) > 0}
+      <a class="chip warn" href="#/conflicts">{sync.status?.conflicts} conflict{sync.status?.conflicts === 1 ? '' : 's'}</a>
+    {/if}
+    <SyncPill />
+  </header>
+
+  <nav>
+    {#each nav as n (n.href)}
+      <a href={n.href} class:active={n.match(route.path)} class:primary={n.primary}>
+        <span class="ico" aria-hidden="true">{n.icon}</span><span class="lbl">{n.label}</span>
+      </a>
+    {/each}
+  </nav>
+
+  <main>
+    {#if route.path === '/'}
+      <Search />
+    {:else if route.parts[0] === 'item' && route.parts[1]}
+      {#key route.parts[1]}<ItemPage id={route.parts[1]} />{/key}
+    {:else if route.path === '/new'}
+      {#key route.query.toString()}<ItemPage id={null} />{/key}
+    {:else if route.parts[0] === 'locations' || route.parts[0] === 'loc'}
+      {#key route.parts[1]}<Locations id={route.parts[1] ?? null} />{/key}
+    {:else if route.parts[0] === 'categories'}
+      <Categories id={route.parts[1] ?? null} />
+    {:else if route.path === '/conflicts'}
+      <Conflicts />
+    {:else if route.path === '/pair'}
+      <Pair />
+    {:else if route.path === '/settings'}
+      <Settings />
+    {:else}
+      <p class="empty">Nothing here. <a href="#/">Back to search</a></p>
+    {/if}
+  </main>
+</div>
+
+<style>
+  .shell {
+    display: grid; min-height: 100dvh;
+    grid-template: 'header header' auto 'nav main' 1fr / 200px 1fr;
+  }
+  header {
+    grid-area: header; position: sticky; top: 0; z-index: 10;
+    display: flex; align-items: center; gap: .75rem; padding: .6rem 1rem;
+    background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border);
+  }
+  .brand { font-weight: 700; font-size: 1.05rem; color: var(--text); letter-spacing: -.02em; }
+  .brand span { color: var(--accent); }
+  nav { grid-area: nav; display: flex; flex-direction: column; gap: 2px; padding: .75rem .5rem; border-right: 1px solid var(--border); }
+  nav a { display: flex; align-items: center; gap: .6rem; padding: .5rem .7rem; border-radius: 8px; color: var(--muted); }
+  nav a:hover { background: var(--surface); color: var(--text); text-decoration: none; }
+  nav a.active { background: var(--surface-2); color: var(--text); }
+  nav a.primary { color: var(--accent); }
+  .ico { width: 1.2em; text-align: center; font-size: 1.05rem; }
+  main { grid-area: main; padding: 1rem clamp(.75rem, 3vw, 2rem) 6rem; max-width: 1100px; width: 100%; }
+
+  @media (max-width: 720px) {
+    .shell { grid-template: 'header' auto 'main' 1fr / 1fr; }
+    nav {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 20; flex-direction: row; justify-content: space-around;
+      padding: .35rem .25rem calc(.35rem + env(safe-area-inset-bottom)); border: 0; border-top: 1px solid var(--border);
+      background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(10px);
+    }
+    nav a { flex-direction: column; gap: 0; padding: .3rem .6rem; font-size: .7rem; }
+    nav a .ico { font-size: 1.25rem; }
+    nav a.primary .ico {
+      display: grid; place-items: center; width: 44px; height: 44px; margin-top: -18px; border-radius: 50%;
+      background: var(--accent); color: var(--accent-ink); font-size: 1.6rem; box-shadow: 0 4px 16px #0008;
+    }
+  }
+</style>
