@@ -83,6 +83,10 @@ pub fn router(state: Shared, web_dir: Option<PathBuf>) -> Router {
 struct PairRequest {
     code: String,
     device_name: String,
+    /// Offline-first devices create their id (UUID) on first launch and may already have
+    /// queued ops stamped with it; pairing binds the token to that id.
+    #[serde(default)]
+    device_id: Option<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -98,7 +102,16 @@ async fn pair(State(state): State<Shared>, Json(req): Json<PairRequest>) -> ApiR
         if name.is_empty() || name.len() > 100 {
             return Err(ApiError(StatusCode::BAD_REQUEST, "device_name required".into()));
         }
-        auth::redeem_pairing_code(&core.conn, &req.code, name)?
+        if let Some(id) = &req.device_id {
+            let valid = uuid::Uuid::parse_str(id).is_ok_and(|u| u.hyphenated().to_string() == *id);
+            if !valid {
+                return Err(ApiError(StatusCode::BAD_REQUEST, "device_id must be a lowercase hyphenated UUID".into()));
+            }
+            if auth::device_exists(&core.conn, id)? {
+                return Err(ApiError(StatusCode::CONFLICT, "device_id already paired".into()));
+            }
+        }
+        auth::redeem_pairing_code(&core.conn, &req.code, name, req.device_id.as_deref())?
             .map(Json)
             .ok_or(ApiError(StatusCode::UNAUTHORIZED, "invalid or expired pairing code".into()))
     })

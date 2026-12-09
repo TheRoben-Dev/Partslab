@@ -133,7 +133,11 @@ missing blob shows a placeholder until it arrives.
 
 `partslabd pair --url https://<host>.<tailnet>.ts.net` prints a QR for
 `https://<host>/#/pair?code=XXXX-XXXX-XX` (single use, 10 minutes).
-`POST /api/v1/pair {code, device_name}` → `{device_id, user_id, token}`.
+`POST /api/v1/pair {code, device_name, device_id?}` → `{device_id, user_id, token}`.
+
+Devices are offline-first, so a new device creates its own UUID on first launch and can be used
+(and queue ops stamped with that id) before it is ever paired. It sends that id when pairing and
+the token is bound to it; the server refuses an id that is already paired (409).
 
 ## Test coverage
 

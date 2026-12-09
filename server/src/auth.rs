@@ -92,10 +92,15 @@ fn normalize_code(code: &str) -> String {
     code.chars().filter(|c| c.is_ascii_alphanumeric()).map(|c| c.to_ascii_uppercase()).collect()
 }
 
+pub fn device_exists(conn: &Connection, id: &str) -> Result<bool, CoreError> {
+    Ok(conn.query_row("SELECT 1 FROM devices WHERE id = ?1", [id], |_| Ok(())).optional()?.is_some())
+}
+
 pub fn redeem_pairing_code(
     conn: &Connection,
     code: &str,
     device_name: &str,
+    device_id: Option<&str>,
 ) -> Result<Option<PairResponse>, CoreError> {
     let hash = sha256_hex(normalize_code(code).as_bytes());
     let now = now_ms();
@@ -109,7 +114,7 @@ pub fn redeem_pairing_code(
     let user_id: String =
         conn.query_row("SELECT user_id FROM pairing_codes WHERE code_sha256 = ?1", [&hash], |r| r.get(0))?;
     let token = hex(&random_bytes::<32>());
-    let device_id = new_id();
+    let device_id = device_id.map(str::to_string).unwrap_or_else(new_id);
     conn.execute(
         "INSERT INTO devices(id, user_id, name, token_sha256, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
         params![device_id, user_id, device_name, sha256_hex(token.as_bytes()), now],

@@ -1,0 +1,547 @@
+{
+  "description": "every field kind, JSON objects, floats, specs, tombstones",
+  "ops": [
+    {
+      "op_id": "01a25bc6-65ab-718c-993c-ed479db9b768",
+      "device_id": "01a25bc6-65a7-736f-9578-c294e3b63f4b",
+      "hlc": "1765000000000-000000-01a25bc665a7736f9578c294e3b63f4b",
+      "entity": "category",
+      "entity_id": "01a25bc6-65ab-718c-993c-ed46dab66c89",
+      "field": "name",
+      "kind": "set",
+      "value": "Memory"
+    },
+    {
+      "op_id": "01a25bc6-65ac-77b9-aa8b-73fc61e54341",
+      "device_id": "01a25bc6-65a7-736f-9578-c294e3b63f4b",
+      "hlc": "1765000000000-000001-01a25bc665a7736f9578c294e3b63f4b",
+      "entity": "category",
+      "entity_id": "01a25bc6-65ab-718c-993c-ed46dab66c89",
+      "field": "sort",
+      "kind": "set",
+      "value": 3
+    },
+    {
+      "op_id": "01a25bc6-65ac-77b9-aa8b-73fe4e74a7d1",
+      "device_id": "01a25bc6-65a7-736f-9578-c294e3b63f4b",
+      "hlc": "1765000000000-000002-01a25bc665a7736f9578c294e3b63f4b",
+      "entity": "spec_field",
+      "entity_id": "01a25bc6-65ac-77b9-aa8b-73fdfc214fe0",
+      "field": "category_id",
+      "kind": "set",
+      "value": "01a25bc6-65ab-718c-993c-ed46dab66c89"
+    },
+    {
+      "op_id": "01a25bc6-65ac-77b9-aa8b-73fff670feb8",
+      "device_id": "01a25bc6-65a7-736f-9578-c294e3b63f4b",
+      "hlc": "1765000000000-000003-01a25bc665a7736f9578c294e3b63f4b",
+      "entity": "spec_field",
+      "entity_id": "01a25bc6-65ac-77b9-aa8b-73fdfc214fe0",
+      "field": "key",
+      "kind": "set",
+      "value": "mem_type"
+    },
+    {
+      "op_id": "01a25bc6-65ac-77b9-aa8b-740031503bcd",
+      "device_id": "01a25bc6-65a7-736f-9578-c294e3b63f4b",
+      "hlc": "1765000000000-000004-01a25bc665a7736f9578c294e3b63f4b",
+      "entity": "spec_field",
+      "entity_id": "01a25bc6-65ac-77b9-aa8b-73fdfc214fe0",
+      "field": "type",
+      "kind": "set",
+      "value": "enum"
+    },
+    {
+      "op_id": "01a25bc6-65ac-77b9-aa8b-7401c46263be",
+      "device_id": "01a25bc6-65a7-736f-9578-c294e3b63f4b",
+      "hlc": "1765000000000-000005-01a25bc665a7736f9578c294e3b63f4b",
+      "entity": "spec_field",
+      "entity_id": "01a25bc6-65ac-77b9-aa8b-73fdfc214fe0",
+      "field": "options",
+      "kind": "set",
+      "value": [
+        {
+          "gen": 5,
+          "label": "DDR5",
+          "value": "DDR5"
+        },
+        {
+          "a": [
+            2,
+            1
+          ],
+          "z": 1
+        }
+      ]
+    },
+    {
+      "op_id": "01a25bc6-65ae-701b-bea3-84e66b9739aa",
+      "device_id": "01a25bc6-65a7-736f-9578-c294e3b63f4b",
+      "hlc": "1765000000000-000006-01a25bc665a7736f9578c294e3b63f4b",
+      "entity": "loan",
+      "entity_id": "01a25bc6-65ae-701b-bea3-84e59445167c",
+      "field": "item_id",
+      "kind": "set",
+      "value": "01a25bc6-65ac-77b9-aa8b-7402199b044a"
+    },
+    {
+      "op_id": "01a25bc6-65af-7352-a2e9-e57d381d74e2",
+      "device_id": "01a25bc6-65a7-736f-9578-c294e3b63f4b",
+      "hlc": "1765000000000-000007-01a25bc665a7736f9578c294e3b63f4b",
+      "entity": "loan",
+      "entity_id": "01a25bc6-65ae-701b-bea3-84e59445167c",
+      "field": "borrower",
+      "kind": "set",
+      "value": "Alex"
+    },
+    {
+      "op_id": "01a25bc6-65af-7352-a2e9-e57eb537ea51",
+      "device_id": "01a25bc6-65a7-736f-9578-c294e3b63f4b",
+      "hlc": "1765000000000-000008-01a25bc665a7736f9578c294e3b63f4b",
+      "entity": "loan",
+      "entity_id": "01a25bc6-65ae-701b-bea3-84e59445167c",
+      "field": "qty",
+      "kind": "set",
+      "value": 1
+    },
+    {
+      "op_id": "01a25bc6-65ac-77b9-aa8b-740306e49e1f",
+      "device_id": "01a25bc6-65a9-750f-ab62-a7da702e50c0",
+      "hlc": "1765000000000-000000-01a25bc665a9750fab62a7da702e50c0",
+      "entity": "item",
+      "entity_id": "01a25bc6-65ac-77b9-aa8b-7402199b044a",
+      "field": "name",
+      "kind": "set",
+      "value": "Kingston Fury Beast"
+    },
+    {
+      "op_id": "01a25bc6-65ad-737a-9939-62750e7d3031",
+      "device_id": "01a25bc6-65a9-750f-ab62-a7da702e50c0",
+      "hlc": "1765000000000-000001-01a25bc665a9750fab62a7da702e50c0",
+      "entity": "item",
+      "entity_id": "01a25bc6-65ac-77b9-aa8b-7402199b044a",
+      "field": "category_id",
+      "kind": "set",
+      "value": "01a25bc6-65ab-718c-993c-ed46dab66c89"
+    },
+    {
+      "op_id": "01a25bc6-65ad-737a-9939-6276c32ca0b4",
+      "device_id": "01a25bc6-65a9-750f-ab62-a7da702e50c0",
+      "hlc": "1765000000000-000002-01a25bc665a9750fab62a7da702e50c0",
+      "entity": "item",
+      "entity_id": "01a25bc6-65ac-77b9-aa8b-7402199b044a",
+      "field": "tracking",
+      "kind": "set",
+      "value": "unit"
+    },
+    {
+      "op_id": "01a25bc6-65ad-737a-9939-62778ea988ac",
+      "device_id": "01a25bc6-65a9-750f-ab62-a7da702e50c0",
+      "hlc": "1765000000000-000003-01a25bc665a9750fab62a7da702e50c0",
+      "entity": "item",
+      "entity_id": "01a25bc6-65ac-77b9-aa8b-7402199b044a",
+      "field": "spec.capacity_gb",
+      "kind": "set",
+      "value": 32
+    },
+    {
+      "op_id": "01a25bc6-65ad-737a-9939-62788d135e66",
+      "device_id": "01a25bc6-65a9-750f-ab62-a7da702e50c0",
+      "hlc": "1765000000000-000004-01a25bc665a9750fab62a7da702e50c0",
+      "entity": "item",
+      "entity_id": "01a25bc6-65ac-77b9-aa8b-7402199b044a",
+      "field": "spec.voltage",
+      "kind": "set",
+      "value": 1.35
+    },
+    {
+      "op_id": "01a25bc6-65ae-701b-bea3-84df3d509045",
+      "device_id": "01a25bc6-65a9-750f-ab62-a7da702e50c0",
+      "hlc": "1765000000000-000005-01a25bc665a9750fab62a7da702e50c0",
+      "entity": "item",
+      "entity_id": "01a25bc6-65ac-77b9-aa8b-7402199b044a",
+      "field": "spec.ecc",
+      "kind": "set",
+      "value": false
+    },
+    {
+      "op_id": "01a25bc6-65ae-701b-bea3-84e0ea7bd682",
+      "device_id": "01a25bc6-65a9-750f-ab62-a7da702e50c0",
+      "hlc": "1765000000000-000006-01a25bc665a9750fab62a7da702e50c0",
+      "entity": "item",
+      "entity_id": "01a25bc6-65ac-77b9-aa8b-7402199b044a",
+      "field": "spec.mem_type",
+      "kind": "set",
+      "value": "DDR5"
+    },
+    {
+      "op_id": "01a25bc6-65ae-701b-bea3-84e2098a44a5",
+      "device_id": "01a25bc6-65a9-750f-ab62-a7da702e50c0",
+      "hlc": "1765000000000-000007-01a25bc665a9750fab62a7da702e50c0",
+      "entity": "purchase",
+      "entity_id": "01a25bc6-65ae-701b-bea3-84e1ed190f77",
+      "field": "item_id",
+      "kind": "set",
+      "value": "01a25bc6-65ac-77b9-aa8b-7402199b044a"
+    },
+    {
+      "op_id": "01a25bc6-65ae-701b-bea3-84e3aceebcca",
+      "device_id": "01a25bc6-65a9-750f-ab62-a7da702e50c0",
+      "hlc": "1765000000000-000008-01a25bc665a9750fab62a7da702e50c0",
+      "entity": "purchase",
+      "entity_id": "01a25bc6-65ae-701b-bea3-84e1ed190f77",
+      "field": "price_cents",
+      "kind": "set",
+      "value": 1249900
+    },
+    {
+      "op_id": "01a25bc6-65ae-701b-bea3-84e4f0a78584",
+      "device_id": "01a25bc6-65a9-750f-ab62-a7da702e50c0",
+      "hlc": "1765000000000-000009-01a25bc665a9750fab62a7da702e50c0",
+      "entity": "purchase",
+      "entity_id": "01a25bc6-65ae-701b-bea3-84e1ed190f77",
+      "field": "currency",
+      "kind": "set",
+      "value": "SEK"
+    },
+    {
+      "op_id": "01a25bc6-65b5-707e-8cb7-3ab8b6f2fe71",
+      "device_id": "01a25bc6-65a7-736f-9578-c294e3b63f4b",
+      "hlc": "1765000000000-000032-01a25bc665a7736f9578c294e3b63f4b",
+      "entity": "item",
+      "entity_id": "01a25bc6-65ac-77b9-aa8b-7402199b044a",
+      "field": "spec.ecc",
+      "kind": "set",
+      "value": null,
+      "prev": "1765000000000-000005-01a25bc665a9750fab62a7da702e50c0"
+    },
+    {
+      "op_id": "01a25bc6-65b6-73c9-96ad-c4124e9bcfbe",
+      "device_id": "01a25bc6-65a7-736f-9578-c294e3b63f4b",
+      "hlc": "1765000000000-000033-01a25bc665a7736f9578c294e3b63f4b",
+      "entity": "loan",
+      "entity_id": "01a25bc6-65ae-701b-bea3-84e59445167c",
+      "field": "deleted",
+      "kind": "set",
+      "value": true
+    },
+    {
+      "op_id": "01a25bc6-65b5-707e-8cb7-3ab98212f953",
+      "device_id": "01a25bc6-65a9-750f-ab62-a7da702e50c0",
+      "hlc": "1765000000000-000042-01a25bc665a9750fab62a7da702e50c0",
+      "entity": "item",
+      "entity_id": "01a25bc6-65ac-77b9-aa8b-7402199b044a",
+      "field": "notes",
+      "kind": "set",
+      "value": "tested with MemTest86, 4 passes"
+    },
+    {
+      "op_id": "01a25bc6-65b5-707e-8cb7-3abaafccbdaf",
+      "device_id": "01a25bc6-65a9-750f-ab62-a7da702e50c0",
+      "hlc": "1765000000000-000043-01a25bc665a9750fab62a7da702e50c0",
+      "entity": "item",
+      "entity_id": "01a25bc6-65ac-77b9-aa8b-7402199b044a",
+      "field": "qty",
+      "kind": "delta",
+      "amount": 2
+    }
+  ],
+  "tables": {
+    "attachments": [],
+    "categories": [
+      [
+        "01a25bc6-65ab-718c-993c-ed46dab66c89",
+        null,
+        "Memory",
+        null,
+        3,
+        0
+      ]
+    ],
+    "conflicts": [],
+    "counter_deltas": [
+      [
+        "01a25bc6-65b5-707e-8cb7-3abaafccbdaf",
+        "item",
+        "01a25bc6-65ac-77b9-aa8b-7402199b044a",
+        "qty",
+        "1765000000000-000043-01a25bc665a9750fab62a7da702e50c0",
+        2
+      ]
+    ],
+    "field_clock": [
+      [
+        "category",
+        "01a25bc6-65ab-718c-993c-ed46dab66c89",
+        "name",
+        "1765000000000-000000-01a25bc665a7736f9578c294e3b63f4b",
+        "01a25bc6-65ab-718c-993c-ed479db9b768",
+        "01a25bc6-65a7-736f-9578-c294e3b63f4b",
+        "\"Memory\""
+      ],
+      [
+        "category",
+        "01a25bc6-65ab-718c-993c-ed46dab66c89",
+        "sort",
+        "1765000000000-000001-01a25bc665a7736f9578c294e3b63f4b",
+        "01a25bc6-65ac-77b9-aa8b-73fc61e54341",
+        "01a25bc6-65a7-736f-9578-c294e3b63f4b",
+        "3"
+      ],
+      [
+        "item",
+        "01a25bc6-65ac-77b9-aa8b-7402199b044a",
+        "category_id",
+        "1765000000000-000001-01a25bc665a9750fab62a7da702e50c0",
+        "01a25bc6-65ad-737a-9939-62750e7d3031",
+        "01a25bc6-65a9-750f-ab62-a7da702e50c0",
+        "\"01a25bc6-65ab-718c-993c-ed46dab66c89\""
+      ],
+      [
+        "item",
+        "01a25bc6-65ac-77b9-aa8b-7402199b044a",
+        "name",
+        "1765000000000-000000-01a25bc665a9750fab62a7da702e50c0",
+        "01a25bc6-65ac-77b9-aa8b-740306e49e1f",
+        "01a25bc6-65a9-750f-ab62-a7da702e50c0",
+        "\"Kingston Fury Beast\""
+      ],
+      [
+        "item",
+        "01a25bc6-65ac-77b9-aa8b-7402199b044a",
+        "notes",
+        "1765000000000-000042-01a25bc665a9750fab62a7da702e50c0",
+        "01a25bc6-65b5-707e-8cb7-3ab98212f953",
+        "01a25bc6-65a9-750f-ab62-a7da702e50c0",
+        "\"tested with MemTest86, 4 passes\""
+      ],
+      [
+        "item",
+        "01a25bc6-65ac-77b9-aa8b-7402199b044a",
+        "spec.capacity_gb",
+        "1765000000000-000003-01a25bc665a9750fab62a7da702e50c0",
+        "01a25bc6-65ad-737a-9939-62778ea988ac",
+        "01a25bc6-65a9-750f-ab62-a7da702e50c0",
+        "32"
+      ],
+      [
+        "item",
+        "01a25bc6-65ac-77b9-aa8b-7402199b044a",
+        "spec.ecc",
+        "1765000000000-000032-01a25bc665a7736f9578c294e3b63f4b",
+        "01a25bc6-65b5-707e-8cb7-3ab8b6f2fe71",
+        "01a25bc6-65a7-736f-9578-c294e3b63f4b",
+        "null"
+      ],
+      [
+        "item",
+        "01a25bc6-65ac-77b9-aa8b-7402199b044a",
+        "spec.mem_type",
+        "1765000000000-000006-01a25bc665a9750fab62a7da702e50c0",
+        "01a25bc6-65ae-701b-bea3-84e0ea7bd682",
+        "01a25bc6-65a9-750f-ab62-a7da702e50c0",
+        "\"DDR5\""
+      ],
+      [
+        "item",
+        "01a25bc6-65ac-77b9-aa8b-7402199b044a",
+        "spec.voltage",
+        "1765000000000-000004-01a25bc665a9750fab62a7da702e50c0",
+        "01a25bc6-65ad-737a-9939-62788d135e66",
+        "01a25bc6-65a9-750f-ab62-a7da702e50c0",
+        "1.35"
+      ],
+      [
+        "item",
+        "01a25bc6-65ac-77b9-aa8b-7402199b044a",
+        "tracking",
+        "1765000000000-000002-01a25bc665a9750fab62a7da702e50c0",
+        "01a25bc6-65ad-737a-9939-6276c32ca0b4",
+        "01a25bc6-65a9-750f-ab62-a7da702e50c0",
+        "\"unit\""
+      ],
+      [
+        "loan",
+        "01a25bc6-65ae-701b-bea3-84e59445167c",
+        "borrower",
+        "1765000000000-000007-01a25bc665a7736f9578c294e3b63f4b",
+        "01a25bc6-65af-7352-a2e9-e57d381d74e2",
+        "01a25bc6-65a7-736f-9578-c294e3b63f4b",
+        "\"Alex\""
+      ],
+      [
+        "loan",
+        "01a25bc6-65ae-701b-bea3-84e59445167c",
+        "deleted",
+        "1765000000000-000033-01a25bc665a7736f9578c294e3b63f4b",
+        "01a25bc6-65b6-73c9-96ad-c4124e9bcfbe",
+        "01a25bc6-65a7-736f-9578-c294e3b63f4b",
+        "true"
+      ],
+      [
+        "loan",
+        "01a25bc6-65ae-701b-bea3-84e59445167c",
+        "item_id",
+        "1765000000000-000006-01a25bc665a7736f9578c294e3b63f4b",
+        "01a25bc6-65ae-701b-bea3-84e66b9739aa",
+        "01a25bc6-65a7-736f-9578-c294e3b63f4b",
+        "\"01a25bc6-65ac-77b9-aa8b-7402199b044a\""
+      ],
+      [
+        "loan",
+        "01a25bc6-65ae-701b-bea3-84e59445167c",
+        "qty",
+        "1765000000000-000008-01a25bc665a7736f9578c294e3b63f4b",
+        "01a25bc6-65af-7352-a2e9-e57eb537ea51",
+        "01a25bc6-65a7-736f-9578-c294e3b63f4b",
+        "1"
+      ],
+      [
+        "purchase",
+        "01a25bc6-65ae-701b-bea3-84e1ed190f77",
+        "currency",
+        "1765000000000-000009-01a25bc665a9750fab62a7da702e50c0",
+        "01a25bc6-65ae-701b-bea3-84e4f0a78584",
+        "01a25bc6-65a9-750f-ab62-a7da702e50c0",
+        "\"SEK\""
+      ],
+      [
+        "purchase",
+        "01a25bc6-65ae-701b-bea3-84e1ed190f77",
+        "item_id",
+        "1765000000000-000007-01a25bc665a9750fab62a7da702e50c0",
+        "01a25bc6-65ae-701b-bea3-84e2098a44a5",
+        "01a25bc6-65a9-750f-ab62-a7da702e50c0",
+        "\"01a25bc6-65ac-77b9-aa8b-7402199b044a\""
+      ],
+      [
+        "purchase",
+        "01a25bc6-65ae-701b-bea3-84e1ed190f77",
+        "price_cents",
+        "1765000000000-000008-01a25bc665a9750fab62a7da702e50c0",
+        "01a25bc6-65ae-701b-bea3-84e3aceebcca",
+        "01a25bc6-65a9-750f-ab62-a7da702e50c0",
+        "1249900"
+      ],
+      [
+        "spec_field",
+        "01a25bc6-65ac-77b9-aa8b-73fdfc214fe0",
+        "category_id",
+        "1765000000000-000002-01a25bc665a7736f9578c294e3b63f4b",
+        "01a25bc6-65ac-77b9-aa8b-73fe4e74a7d1",
+        "01a25bc6-65a7-736f-9578-c294e3b63f4b",
+        "\"01a25bc6-65ab-718c-993c-ed46dab66c89\""
+      ],
+      [
+        "spec_field",
+        "01a25bc6-65ac-77b9-aa8b-73fdfc214fe0",
+        "key",
+        "1765000000000-000003-01a25bc665a7736f9578c294e3b63f4b",
+        "01a25bc6-65ac-77b9-aa8b-73fff670feb8",
+        "01a25bc6-65a7-736f-9578-c294e3b63f4b",
+        "\"mem_type\""
+      ],
+      [
+        "spec_field",
+        "01a25bc6-65ac-77b9-aa8b-73fdfc214fe0",
+        "options",
+        "1765000000000-000005-01a25bc665a7736f9578c294e3b63f4b",
+        "01a25bc6-65ac-77b9-aa8b-7401c46263be",
+        "01a25bc6-65a7-736f-9578-c294e3b63f4b",
+        "[{\"gen\":5,\"label\":\"DDR5\",\"value\":\"DDR5\"},{\"a\":[2,1],\"z\":1}]"
+      ],
+      [
+        "spec_field",
+        "01a25bc6-65ac-77b9-aa8b-73fdfc214fe0",
+        "type",
+        "1765000000000-000004-01a25bc665a7736f9578c294e3b63f4b",
+        "01a25bc6-65ac-77b9-aa8b-740031503bcd",
+        "01a25bc6-65a7-736f-9578-c294e3b63f4b",
+        "\"enum\""
+      ]
+    ],
+    "item_specs": [
+      [
+        "01a25bc6-65ac-77b9-aa8b-7402199b044a",
+        "capacity_gb",
+        32.0,
+        null
+      ],
+      [
+        "01a25bc6-65ac-77b9-aa8b-7402199b044a",
+        "mem_type",
+        null,
+        "DDR5"
+      ],
+      [
+        "01a25bc6-65ac-77b9-aa8b-7402199b044a",
+        "voltage",
+        1.35,
+        null
+      ]
+    ],
+    "items": [
+      [
+        "01a25bc6-65ac-77b9-aa8b-7402199b044a",
+        "Kingston Fury Beast",
+        "01a25bc6-65ab-718c-993c-ed46dab66c89",
+        null,
+        "unit",
+        null,
+        null,
+        null,
+        null,
+        null,
+        2,
+        null,
+        null,
+        "tested with MemTest86, 4 passes",
+        0
+      ]
+    ],
+    "loans": [
+      [
+        "01a25bc6-65ae-701b-bea3-84e59445167c",
+        "01a25bc6-65ac-77b9-aa8b-7402199b044a",
+        "Alex",
+        1,
+        null,
+        null,
+        null,
+        null,
+        null,
+        1
+      ]
+    ],
+    "locations": [],
+    "purchases": [
+      [
+        "01a25bc6-65ae-701b-bea3-84e1ed190f77",
+        "01a25bc6-65ac-77b9-aa8b-7402199b044a",
+        1249900,
+        "SEK",
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        0
+      ]
+    ],
+    "rmas": [],
+    "spec_fields": [
+      [
+        "01a25bc6-65ac-77b9-aa8b-73fdfc214fe0",
+        "01a25bc6-65ab-718c-993c-ed46dab66c89",
+        "mem_type",
+        null,
+        "enum",
+        null,
+        "[{\"gen\":5,\"label\":\"DDR5\",\"value\":\"DDR5\"},{\"a\":[2,1],\"z\":1}]",
+        null,
+        0
+      ]
+    ]
+  }
+}

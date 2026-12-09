@@ -11,3 +11,12 @@ serde.workspace = true
 serde_json.workspace = true
 uuid.workspace = true
 thiserror.workspace = true
+ts-rs = { version = "12", optional = true }
+
+[features]
+# Generates TypeScript wire types for the web app: `cargo run -p partslab-core --example codegen --features ts`
+ts = ["dep:ts-rs"]
+
+[[example]]
+name = "codegen"
+required-features = ["ts"]

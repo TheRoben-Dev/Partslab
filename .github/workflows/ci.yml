@@ -31,10 +31,64 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --all-targets --locked
       - run: cargo test --locked
+      - name: Generated TS types and schema.json are up to date
+        run: |
+          cargo run -q -p partslab-core --example codegen --features ts --locked
+          git diff --exit-code shared/types
+
+  web:
+    name: Web (check, unit + conformance tests, build)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: web/dist
+          retention-days: 7
+
+  e2e:
+    name: End-to-end (partslabd + PWA in Chrome, 2 devices, offline)
+    needs: [test, web]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: cargo build -p partslab-server --locked
+      - run: npm ci --no-audit --no-fund && npm run build
+        working-directory: web
+      - run: node e2e/smoke.mjs ../target/debug/partslabd --screens ../e2e-screens
+        working-directory: web
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-screenshots
+          path: e2e-screens
+          retention-days: 14
 
   deb:
     name: .deb (${{ matrix.arch }})
-    needs: test
+    needs: [test, web]
     strategy:
       fail-fast: false
       matrix:
@@ -50,6 +104,14 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: deb-${{ matrix.arch }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build the PWA (shipped in the package)
+        run: npm ci --no-audit --no-fund && npm run build
+        working-directory: web
       - run: cargo install cargo-deb --locked
       - run: cargo deb -p partslab-server --locked
       - name: Install and smoke-test the package (systemd)
@@ -58,6 +120,8 @@ jobs:
           for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8787/healthz && break; sleep 0.5; done
           systemctl is-active partslabd
           curl -fsS http://127.0.0.1:8787/healthz | grep -q ok
+          curl -fsS http://127.0.0.1:8787/ | grep -q '<div id="app">'
+          curl -fsSI http://127.0.0.1:8787/sw.js | grep -qi 'javascript'
           systemd-analyze security partslabd --no-pager | tail -1
           sudo partslab-pair --url https://ci.example.ts.net | tail -1
           sudo systemctl restart partslabd && sleep 1 && systemctl is-active partslabd
@@ -73,7 +137,7 @@ jobs:
 
   docker:
     name: Docker image (${{ matrix.arch }})
-    needs: test
+    needs: [test, web]
     strategy:
       fail-fast: false
       matrix:
@@ -99,6 +163,7 @@ jobs:
           docker run -d --name pl -p 127.0.0.1:8787:8787 --read-only --cap-drop ALL partslab/partslabd:ci
           for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8787/healthz && break; sleep 0.5; done
           curl -fsS http://127.0.0.1:8787/healthz | grep -q ok
+          curl -fsS http://127.0.0.1:8787/ | grep -q '<div id="app">'
           docker exec pl partslabd pair --url https://ci.example.ts.net | tail -1
           docker logs pl
       - name: Save image

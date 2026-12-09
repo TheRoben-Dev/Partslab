@@ -551,3 +551,157 @@ fn merge_is_order_independent() {
         assert_eq!(snapshot(&conn), want, "round {round}: replay order changed the result");
     }
 }
+
+// ------------------------------------------------------------------------------------------
+// Cross-implementation conformance fixtures (consumed by web/src/engine tests)
+// ------------------------------------------------------------------------------------------
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct Fixture {
+    description: String,
+    /// Ops in server log order (includes server-generated conflict ops).
+    ops: Vec<Op>,
+    /// Expected rows per table, ordered like `snapshot()`, values as JSON.
+    tables: std::collections::BTreeMap<String, Vec<Vec<Value>>>,
+}
+
+const SNAPSHOT_TABLES: [(&str, &str); 12] = [
+    ("locations", "id"),
+    ("categories", "id"),
+    ("spec_fields", "id"),
+    ("items", "id"),
+    ("item_specs", "item_id, key"),
+    ("purchases", "id"),
+    ("rmas", "id"),
+    ("loans", "id"),
+    ("attachments", "id"),
+    ("conflicts", "id"),
+    ("field_clock", "entity, entity_id, field"),
+    ("counter_deltas", "op_id"),
+];
+
+fn snapshot_json(conn: &Connection) -> std::collections::BTreeMap<String, Vec<Vec<Value>>> {
+    let mut out = std::collections::BTreeMap::new();
+    for (t, order) in SNAPSHOT_TABLES {
+        let mut stmt = conn.prepare(&format!("SELECT * FROM {t} ORDER BY {order}")).unwrap();
+        let n = stmt.column_count();
+        let rows = stmt
+            .query_map([], |r| {
+                Ok((0..n)
+                    .map(|i| match r.get::<_, Sql>(i).unwrap() {
+                        Sql::Null => Value::Null,
+                        Sql::Integer(v) => json!(v),
+                        Sql::Real(v) => json!(v),
+                        Sql::Text(s) => json!(s),
+                        Sql::Blob(_) => panic!("no blobs in synced tables"),
+                    })
+                    .collect::<Vec<_>>())
+            })
+            .unwrap();
+        out.insert(t.to_string(), rows.map(|r| r.unwrap()).collect());
+    }
+    out
+}
+
+fn fixtures_dir() -> std::path::PathBuf {
+    std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../fixtures")
+}
+
+/// `PARTSLAB_WRITE_FIXTURES=1 cargo test conformance` regenerates the fixtures; without it the
+/// committed fixtures are replayed (forwards and backwards) and must match this engine.
+#[test]
+fn conformance_fixtures() {
+    let dir = fixtures_dir();
+    if std::env::var("PARTSLAB_WRITE_FIXTURES").is_ok() {
+        std::fs::create_dir_all(&dir).unwrap();
+        for (name, seed, steps) in [("random-a", 7u64, 160), ("random-b", 4242u64, 160)] {
+            let mut w = World::new(3);
+            let mut rng = Rng(seed);
+            for _ in 0..steps {
+                random_step(&mut w, &mut rng);
+            }
+            for c in w.clients.iter_mut() {
+                c.online = true;
+            }
+            w.advance(120_000);
+            w.sync_all();
+            let fx = Fixture {
+                description: format!("3 devices, {steps} random offline steps, seed {seed}"),
+                ops: w.server.pull(0, 1_000_000).unwrap().ops.into_iter().map(|s| s.op).collect(),
+                tables: snapshot_json(&w.server.conn),
+            };
+            std::fs::write(dir.join(format!("{name}.json")), serde_json::to_string(&fx).unwrap()).unwrap();
+        }
+        // Every field kind, JSON objects with unordered keys, floats, specs, tombstones.
+        let mut w = World::new(2);
+        let cat = w.c(0).create("category", &[("name", json!("Memory")), ("sort", json!(3))]).unwrap();
+        w.c(0)
+            .create(
+                "spec_field",
+                &[
+                    ("category_id", json!(cat)),
+                    ("key", json!("mem_type")),
+                    ("type", json!("enum")),
+                    ("options", json!([{"value": "DDR5", "label": "DDR5", "gen": 5}, {"z": 1, "a": [2, 1]}])),
+                ],
+            )
+            .unwrap();
+        let item = w
+            .c(1)
+            .create(
+                "item",
+                &[
+                    ("name", json!("Kingston Fury Beast")),
+                    ("category_id", json!(cat)),
+                    ("tracking", json!("unit")),
+                    ("spec.capacity_gb", json!(32)),
+                    ("spec.voltage", json!(1.35)),
+                    ("spec.ecc", json!(false)),
+                    ("spec.mem_type", json!("DDR5")),
+                ],
+            )
+            .unwrap();
+        w.c(1)
+            .create(
+                "purchase",
+                &[("item_id", json!(item)), ("price_cents", json!(1249900)), ("currency", json!("SEK"))],
+            )
+            .unwrap();
+        let loan =
+            w.c(0).create("loan", &[("item_id", json!(item)), ("borrower", json!("Alex")), ("qty", json!(1))]).unwrap();
+        w.sync_all();
+        w.c(0).set("item", &item, "spec.ecc", Value::Null).unwrap();
+        w.c(1).set("item", &item, "notes", json!("tested with MemTest86, 4 passes")).unwrap();
+        w.c(1).delta("item", &item, "qty", 2).unwrap();
+        w.c(0).delete("loan", &loan).unwrap();
+        w.sync_all();
+        let fx = Fixture {
+            description: "every field kind, JSON objects, floats, specs, tombstones".into(),
+            ops: w.server.pull(0, 1_000_000).unwrap().ops.into_iter().map(|s| s.op).collect(),
+            tables: snapshot_json(&w.server.conn),
+        };
+        std::fs::write(dir.join("kitchen-sink.json"), serde_json::to_string_pretty(&fx).unwrap()).unwrap();
+    }
+    let mut checked = 0;
+    for entry in std::fs::read_dir(&dir).expect("shared/fixtures missing: run with PARTSLAB_WRITE_FIXTURES=1") {
+        let path = entry.unwrap().path();
+        if path.extension().is_none_or(|e| e != "json") {
+            continue;
+        }
+        let fx: Fixture = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        for reverse in [false, true] {
+            let conn = Connection::open_in_memory().unwrap();
+            partslab_core::db::init_client(&conn).unwrap();
+            let mut ops = fx.ops.clone();
+            if reverse {
+                ops.reverse();
+            }
+            for op in &ops {
+                store::apply(&conn, op).unwrap();
+            }
+            assert!(snapshot_json(&conn) == fx.tables, "{} (reverse={reverse}) does not match", path.display());
+        }
+        checked += 1;
+    }
+    assert!(checked > 0);
+}

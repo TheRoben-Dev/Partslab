@@ -1,0 +1,81 @@
+:root {
+  color-scheme: dark;
+  --bg: #0b0e13;
+  --surface: #131820;
+  --surface-2: #1a212c;
+  --border: #252e3b;
+  --text: #e6ebf2;
+  --muted: #8b96a8;
+  --accent: #4cc2ff;
+  --accent-ink: #04121c;
+  --ok: #3ddc97;
+  --warn: #ffb84c;
+  --danger: #ff6b6b;
+  --radius: 10px;
+  --row: 40px;
+  --mono: ui-monospace, 'JetBrains Mono', 'Cascadia Code', Menlo, Consolas, monospace;
+  font: 14px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+@media (prefers-color-scheme: light) {
+  :root.auto-light {
+    color-scheme: light;
+    --bg: #f5f7fa; --surface: #fff; --surface-2: #eef1f5; --border: #d9dee6; --text: #111826; --muted: #5b6474;
+    --accent: #0a7cc4; --accent-ink: #fff;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100dvh; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+h1, h2, h3 { margin: 0 0 .5rem; font-weight: 600; letter-spacing: -.01em; }
+h1 { font-size: 1.25rem; }
+h2 { font-size: 1.05rem; }
+h3 { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-top: 1.25rem; }
+.mono { font-family: var(--mono); }
+.muted { color: var(--muted); }
+.row { display: flex; gap: .5rem; align-items: center; }
+.grow { flex: 1; }
+.spacer { flex: 1; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem; }
+.stack > * + * { margin-top: .75rem; }
+
+input, select, textarea, button {
+  font: inherit; color: inherit;
+}
+input, select, textarea {
+  width: 100%; min-height: 38px; padding: .45rem .65rem;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; outline: none;
+}
+textarea { min-height: 80px; resize: vertical; }
+input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+label { display: block; font-size: .78rem; color: var(--muted); margin-bottom: .2rem; }
+.field { min-width: 0; }
+.grid { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+
+button, .btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: .35rem;
+  min-height: 38px; padding: 0 .9rem; border-radius: 8px; cursor: pointer;
+  background: var(--surface-2); border: 1px solid var(--border); color: var(--text); white-space: nowrap;
+}
+button:hover, .btn:hover { border-color: var(--accent); text-decoration: none; }
+button.primary, .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+button.danger { color: var(--danger); }
+button.icon { padding: 0; width: 38px; }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: var(--surface); }
+.list > li + li { border-top: 1px solid var(--border); }
+.list .item { display: flex; align-items: center; gap: .75rem; min-height: var(--row); padding: .4rem .75rem; color: var(--text); }
+.list .item:hover, .list .item.active { background: var(--surface-2); text-decoration: none; }
+.chip { display: inline-block; font: 12px/1.6 var(--mono); padding: 0 .4rem; border-radius: 5px; background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); }
+.chip.accent { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
+.chip.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, var(--border)); }
+.empty { text-align: center; color: var(--muted); padding: 2.5rem 1rem; }
+.crumbs { display: flex; flex-wrap: wrap; gap: .25rem; color: var(--muted); font-size: .85rem; }
+.crumbs a { color: var(--muted); }
+.crumbs a:hover { color: var(--text); }
+kbd { font: 11px var(--mono); padding: 1px 5px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; color: var(--muted); }
