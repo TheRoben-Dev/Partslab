@@ -4,9 +4,9 @@ use crate::error::Result;
 use crate::hlc::{Clock, Hlc};
 use crate::op::*;
 use crate::store;
-use crate::{new_id, WallClock};
-use rusqlite::{params, Connection, OptionalExtension};
-use serde_json::{json, Value};
+use crate::{WallClock, new_id};
+use rusqlite::{Connection, OptionalExtension, params};
+use serde_json::{Value, json};
 
 pub struct Replica {
     pub conn: Connection,
@@ -33,10 +33,7 @@ impl Replica {
     fn commit_local(&mut self, op: Op) -> Result<Op> {
         let tx = self.conn.transaction()?;
         store::apply(&tx, &op)?;
-        tx.execute(
-            "INSERT INTO outbox(op_id, op) VALUES (?1, ?2)",
-            params![op.op_id, serde_json::to_string(&op)?],
-        )?;
+        tx.execute("INSERT INTO outbox(op_id, op) VALUES (?1, ?2)", params![op.op_id, serde_json::to_string(&op)?])?;
         tx.commit()?;
         Ok(op)
     }
@@ -169,9 +166,7 @@ impl Replica {
 }
 
 pub fn get_state(conn: &Connection, key: &str) -> Result<Option<String>> {
-    Ok(conn
-        .query_row("SELECT value FROM sync_state WHERE key = ?1", [key], |r| r.get(0))
-        .optional()?)
+    Ok(conn.query_row("SELECT value FROM sync_state WHERE key = ?1", [key], |r| r.get(0)).optional()?)
 }
 
 pub fn set_state(conn: &Connection, key: &str, value: &str) -> Result<()> {

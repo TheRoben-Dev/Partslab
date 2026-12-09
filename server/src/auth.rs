@@ -2,8 +2,8 @@
 
 use crate::{ApiError, PairResponse};
 use axum::http::{HeaderMap, StatusCode};
-use partslab_core::{new_id, CoreError};
-use rusqlite::{params, Connection, OptionalExtension};
+use partslab_core::{CoreError, new_id};
+use rusqlite::{Connection, OptionalExtension, params};
 use sha2::{Digest, Sha256};
 
 pub const PAIRING_TTL_MS: i64 = 10 * 60 * 1000;
@@ -92,7 +92,11 @@ fn normalize_code(code: &str) -> String {
     code.chars().filter(|c| c.is_ascii_alphanumeric()).map(|c| c.to_ascii_uppercase()).collect()
 }
 
-pub fn redeem_pairing_code(conn: &Connection, code: &str, device_name: &str) -> Result<Option<PairResponse>, CoreError> {
+pub fn redeem_pairing_code(
+    conn: &Connection,
+    code: &str,
+    device_name: &str,
+) -> Result<Option<PairResponse>, CoreError> {
     let hash = sha256_hex(normalize_code(code).as_bytes());
     let now = now_ms();
     let updated = conn.execute(
@@ -102,7 +106,8 @@ pub fn redeem_pairing_code(conn: &Connection, code: &str, device_name: &str) -> 
     if updated == 0 {
         return Ok(None);
     }
-    let user_id: String = conn.query_row("SELECT user_id FROM pairing_codes WHERE code_sha256 = ?1", [&hash], |r| r.get(0))?;
+    let user_id: String =
+        conn.query_row("SELECT user_id FROM pairing_codes WHERE code_sha256 = ?1", [&hash], |r| r.get(0))?;
     let token = hex(&random_bytes::<32>());
     let device_id = new_id();
     conn.execute(

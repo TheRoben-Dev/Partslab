@@ -5,7 +5,7 @@ use crate::error::{CoreError, Result};
 use crate::hlc::Hlc;
 use crate::op::{Op, OpKind};
 use crate::schema::{self, EntityDef, FieldKind, FieldRef};
-use rusqlite::{params, types::Value as SqlValue, Connection, OptionalExtension};
+use rusqlite::{Connection, OptionalExtension, params, types::Value as SqlValue};
 use serde_json::Value;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -60,7 +60,7 @@ pub fn validate(op: &Op) -> Result<(&'static EntityDef, FieldRef)> {
         (OpKind::Set { value, .. }, _) => schema::check_value(def, &op.field, &fref, value)?,
         (OpKind::Delta { .. }, FieldRef::Column(_, FieldKind::Counter)) => {}
         (OpKind::Delta { .. }, _) => {
-            return Err(CoreError::InvalidOp(format!("delta on non-counter field {}", op.field)))
+            return Err(CoreError::InvalidOp(format!("delta on non-counter field {}", op.field)));
         }
     }
     Ok((def, fref))
@@ -73,17 +73,25 @@ pub fn apply(conn: &Connection, op: &Op) -> Result<Outcome> {
     let outcome = match &op.kind {
         OpKind::Set { value, .. } => {
             if let Some(cur) = field_version(conn, &op.entity, &op.entity_id, &op.field)?
-                && cur.hlc >= op.hlc {
-                    return Ok(Outcome::Stale);
-                }
+                && cur.hlc >= op.hlc
+            {
+                return Ok(Outcome::Stale);
+            }
             conn.execute(
                 "INSERT INTO field_clock(entity, entity_id, field, hlc, op_id, device_id, value)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
                  ON CONFLICT(entity, entity_id, field) DO UPDATE SET
                    hlc = excluded.hlc, op_id = excluded.op_id,
                    device_id = excluded.device_id, value = excluded.value",
-                params![op.entity, op.entity_id, op.field, op.hlc.encode(), op.op_id, op.device_id,
-                        serde_json::to_string(value)?],
+                params![
+                    op.entity,
+                    op.entity_id,
+                    op.field,
+                    op.hlc.encode(),
+                    op.op_id,
+                    op.device_id,
+                    serde_json::to_string(value)?
+                ],
             )?;
             match &fref {
                 FieldRef::Column(col, FieldKind::Counter) => recompute_counter(conn, def, col, &op.entity_id)?,
@@ -127,10 +135,7 @@ fn to_sql(kind: FieldKind, field: &str, v: &Value) -> Result<SqlValue> {
 }
 
 fn write_column(conn: &Connection, def: &EntityDef, col: &str, kind: FieldKind, id: &str, v: &Value) -> Result<()> {
-    conn.execute(
-        &format!("UPDATE {} SET {} = ?1 WHERE id = ?2", def.table, col),
-        params![to_sql(kind, col, v)?, id],
-    )?;
+    conn.execute(&format!("UPDATE {} SET {} = ?1 WHERE id = ?2", def.table, col), params![to_sql(kind, col, v)?, id])?;
     Ok(())
 }
 
@@ -166,10 +171,7 @@ fn recompute_counter(conn: &Connection, def: &EntityDef, col: &str, id: &str) ->
         params![def.name, id, col, base_hlc],
         |r| r.get(0),
     )?;
-    conn.execute(
-        &format!("UPDATE {} SET {} = ?1 WHERE id = ?2", def.table, col),
-        params![base_val + sum, id],
-    )?;
+    conn.execute(&format!("UPDATE {} SET {} = ?1 WHERE id = ?2", def.table, col), params![base_val + sum, id])?;
     Ok(())
 }
 

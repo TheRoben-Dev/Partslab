@@ -33,69 +33,158 @@ pub static ENTITIES: &[EntityDef] = &[
     EntityDef {
         name: "location",
         table: "locations",
-        fields: &[("parent_id", Text), ("name", Text), ("kind", Text), ("code", Text),
-                  ("notes", Text), ("sort", Int), ("deleted", Bool)],
-        has_specs: false, server_owned: false, client_fields: &[],
+        fields: &[
+            ("parent_id", Text),
+            ("name", Text),
+            ("kind", Text),
+            ("code", Text),
+            ("notes", Text),
+            ("sort", Int),
+            ("deleted", Bool),
+        ],
+        has_specs: false,
+        server_owned: false,
+        client_fields: &[],
     },
     EntityDef {
         name: "category",
         table: "categories",
         fields: &[("parent_id", Text), ("name", Text), ("icon", Text), ("sort", Int), ("deleted", Bool)],
-        has_specs: false, server_owned: false, client_fields: &[],
+        has_specs: false,
+        server_owned: false,
+        client_fields: &[],
     },
     EntityDef {
         name: "spec_field",
         table: "spec_fields",
-        fields: &[("category_id", Text), ("key", Text), ("label", Text), ("type", Text),
-                  ("unit", Text), ("options", Json), ("sort", Int), ("deleted", Bool)],
-        has_specs: false, server_owned: false, client_fields: &[],
+        fields: &[
+            ("category_id", Text),
+            ("key", Text),
+            ("label", Text),
+            ("type", Text),
+            ("unit", Text),
+            ("options", Json),
+            ("sort", Int),
+            ("deleted", Bool),
+        ],
+        has_specs: false,
+        server_owned: false,
+        client_fields: &[],
     },
     EntityDef {
         name: "item",
         table: "items",
-        fields: &[("name", Text), ("category_id", Text), ("location_id", Text), ("tracking", Text),
-                  ("serial", Text), ("barcode", Text), ("manufacturer", Text), ("model", Text),
-                  ("condition", Text), ("qty", Counter), ("low_stock_threshold", Int),
-                  ("label_code", Text), ("notes", Text), ("deleted", Bool)],
-        has_specs: true, server_owned: false, client_fields: &[],
+        fields: &[
+            ("name", Text),
+            ("category_id", Text),
+            ("location_id", Text),
+            ("tracking", Text),
+            ("serial", Text),
+            ("barcode", Text),
+            ("manufacturer", Text),
+            ("model", Text),
+            ("condition", Text),
+            ("qty", Counter),
+            ("low_stock_threshold", Int),
+            ("label_code", Text),
+            ("notes", Text),
+            ("deleted", Bool),
+        ],
+        has_specs: true,
+        server_owned: false,
+        client_fields: &[],
     },
     EntityDef {
         name: "purchase",
         table: "purchases",
-        fields: &[("item_id", Text), ("price_cents", Int), ("currency", Text), ("store", Text),
-                  ("order_ref", Text), ("purchased_on", Text), ("warranty_until", Text),
-                  ("receipt_id", Text), ("notes", Text), ("deleted", Bool)],
-        has_specs: false, server_owned: false, client_fields: &[],
+        fields: &[
+            ("item_id", Text),
+            ("price_cents", Int),
+            ("currency", Text),
+            ("store", Text),
+            ("order_ref", Text),
+            ("purchased_on", Text),
+            ("warranty_until", Text),
+            ("receipt_id", Text),
+            ("notes", Text),
+            ("deleted", Bool),
+        ],
+        has_specs: false,
+        server_owned: false,
+        client_fields: &[],
     },
     EntityDef {
         name: "rma",
         table: "rmas",
-        fields: &[("item_id", Text), ("vendor", Text), ("rma_number", Text), ("status", Text),
-                  ("opened_on", Text), ("closed_on", Text), ("notes", Text), ("deleted", Bool)],
-        has_specs: false, server_owned: false, client_fields: &[],
+        fields: &[
+            ("item_id", Text),
+            ("vendor", Text),
+            ("rma_number", Text),
+            ("status", Text),
+            ("opened_on", Text),
+            ("closed_on", Text),
+            ("notes", Text),
+            ("deleted", Bool),
+        ],
+        has_specs: false,
+        server_owned: false,
+        client_fields: &[],
     },
     EntityDef {
         name: "loan",
         table: "loans",
-        fields: &[("item_id", Text), ("borrower", Text), ("qty", Int), ("lent_on", Text),
-                  ("due_on", Text), ("remind_at", Text), ("returned_on", Text), ("notes", Text),
-                  ("deleted", Bool)],
-        has_specs: false, server_owned: false, client_fields: &[],
+        fields: &[
+            ("item_id", Text),
+            ("borrower", Text),
+            ("qty", Int),
+            ("lent_on", Text),
+            ("due_on", Text),
+            ("remind_at", Text),
+            ("returned_on", Text),
+            ("notes", Text),
+            ("deleted", Bool),
+        ],
+        has_specs: false,
+        server_owned: false,
+        client_fields: &[],
     },
     EntityDef {
         name: "attachment",
         table: "attachments",
-        fields: &[("owner_type", Text), ("owner_id", Text), ("kind", Text), ("sha256", Text),
-                  ("mime", Text), ("size", Int), ("filename", Text), ("sort", Int), ("deleted", Bool)],
-        has_specs: false, server_owned: false, client_fields: &[],
+        fields: &[
+            ("owner_type", Text),
+            ("owner_id", Text),
+            ("kind", Text),
+            ("sha256", Text),
+            ("mime", Text),
+            ("size", Int),
+            ("filename", Text),
+            ("sort", Int),
+            ("deleted", Bool),
+        ],
+        has_specs: false,
+        server_owned: false,
+        client_fields: &[],
     },
     EntityDef {
         name: "conflict",
         table: "conflicts",
-        fields: &[("entity", Text), ("entity_id", Text), ("field", Text), ("winner_op", Text),
-                  ("winner_value", Json), ("winner_device", Text), ("loser_op", Text),
-                  ("loser_value", Json), ("loser_device", Text), ("status", Text), ("deleted", Bool)],
-        has_specs: false, server_owned: true, client_fields: &["status"],
+        fields: &[
+            ("entity", Text),
+            ("entity_id", Text),
+            ("field", Text),
+            ("winner_op", Text),
+            ("winner_value", Json),
+            ("winner_device", Text),
+            ("loser_op", Text),
+            ("loser_value", Json),
+            ("loser_device", Text),
+            ("status", Text),
+            ("deleted", Bool),
+        ],
+        has_specs: false,
+        server_owned: true,
+        client_fields: &["status"],
     },
 ];
 
@@ -112,9 +201,7 @@ pub enum FieldRef {
 pub const SPEC_PREFIX: &str = "spec.";
 
 pub fn valid_spec_key(key: &str) -> bool {
-    !key.is_empty()
-        && key.len() <= 40
-        && key.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+    !key.is_empty() && key.len() <= 40 && key.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
 }
 
 pub fn resolve(def: &EntityDef, field: &str) -> Result<FieldRef> {
@@ -123,9 +210,10 @@ pub fn resolve(def: &EntityDef, field: &str) -> Result<FieldRef> {
     }
     if def.has_specs
         && let Some(key) = field.strip_prefix(SPEC_PREFIX)
-            && valid_spec_key(key) {
-                return Ok(FieldRef::Spec(key.into()));
-            }
+        && valid_spec_key(key)
+    {
+        return Ok(FieldRef::Spec(key.into()));
+    }
     Err(CoreError::UnknownField { entity: def.name.into(), field: field.into() })
 }
 

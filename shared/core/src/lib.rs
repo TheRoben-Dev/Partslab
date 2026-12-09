@@ -21,10 +21,7 @@ pub type WallClock = Box<dyn Fn() -> u64 + Send>;
 
 pub fn system_wall_clock() -> WallClock {
     Box::new(|| {
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_millis() as u64)
-            .unwrap_or(0)
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
     })
 }
 

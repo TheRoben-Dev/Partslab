@@ -119,5 +119,6 @@ runs one on demand. Restore = stop service, copy `partslab.db` + `blobs/` back, 
 * The op log grows forever. At household scale (say 100k ops/year, ~20 MB) that is fine; a
   snapshot bootstrap for new devices and tombstone compaction (using `devices.last_cursor`) are
   planned for after v1.0.
-* GitHub repo and CI are on hold (staying local for now). CI plan when a repo exists: test,
-  clippy, `cargo deb` + Docker buildx for amd64 and arm64.
+* CI (GitHub Actions): fmt, clippy, tests; `.deb` and Docker image built **natively** on amd64
+  and arm64 runners, each installed/started and smoke-tested. Artifacts are attached to the run;
+  nothing is pushed to a registry (GHCR would be a cloud dependency, so it is opt-in).

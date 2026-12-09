@@ -4,12 +4,12 @@
 use partslab_core::client::Replica;
 use partslab_core::op::*;
 use partslab_core::server::ServerCore;
-use partslab_core::sync::{sync_once, Transport};
-use partslab_core::{new_id, store, CoreError, Result, WallClock};
-use rusqlite::{types::Value as Sql, Connection};
-use serde_json::{json, Value};
-use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
+use partslab_core::sync::{Transport, sync_once};
+use partslab_core::{CoreError, Result, WallClock, new_id, store};
+use rusqlite::{Connection, types::Value as Sql};
+use serde_json::{Value, json};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 
 const T0: u64 = 1_765_000_000_000;
 
@@ -38,7 +38,8 @@ impl World {
         let clients = (0..n)
             .map(|_| {
                 let skew = Arc::new(AtomicI64::new(0));
-                let replica = Replica::open(Connection::open_in_memory().unwrap(), &new_id(), wall(&time, &skew)).unwrap();
+                let replica =
+                    Replica::open(Connection::open_in_memory().unwrap(), &new_id(), wall(&time, &skew)).unwrap();
                 Client { replica, skew, online: true }
             })
             .collect();
@@ -106,9 +107,17 @@ impl Transport for Direct<'_> {
 /// Every synced table + sync clocks, as comparable strings.
 fn snapshot(conn: &Connection) -> Vec<String> {
     let tables = [
-        ("locations", "id"), ("categories", "id"), ("spec_fields", "id"), ("items", "id"),
-        ("item_specs", "item_id, key"), ("purchases", "id"), ("rmas", "id"), ("loans", "id"),
-        ("attachments", "id"), ("conflicts", "id"), ("field_clock", "entity, entity_id, field"),
+        ("locations", "id"),
+        ("categories", "id"),
+        ("spec_fields", "id"),
+        ("items", "id"),
+        ("item_specs", "item_id, key"),
+        ("purchases", "id"),
+        ("rmas", "id"),
+        ("loans", "id"),
+        ("attachments", "id"),
+        ("conflicts", "id"),
+        ("field_clock", "entity, entity_id, field"),
         ("counter_deltas", "op_id"),
     ];
     let mut out = Vec::new();
@@ -139,7 +148,10 @@ fn open_conflicts(conn: &Connection) -> i64 {
 }
 
 fn new_stock_item(w: &mut World, owner: usize, q: i64) -> String {
-    let id = w.c(owner).create("item", &[("name", json!("M.2 standoff")), ("tracking", json!("stock")), ("qty", json!(q))]).unwrap();
+    let id = w
+        .c(owner)
+        .create("item", &[("name", json!("M.2 standoff")), ("tracking", json!("stock")), ("qty", json!(q))])
+        .unwrap();
     w.sync_all();
     id
 }
@@ -197,8 +209,8 @@ fn same_field_offline_edit_surfaces_one_conflict_then_resolves() {
         assert_eq!(name, "Corsair Vengeance 16GB");
         assert_eq!(open_conflicts(&w.c(i).conn), 1, "client {i} sees the conflict");
     }
-    let (cid, loser): (String, String) = w.server.conn
-        .query_row("SELECT id, loser_value FROM conflicts", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+    let (cid, loser): (String, String) =
+        w.server.conn.query_row("SELECT id, loser_value FROM conflicts", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
     assert_eq!(loser, "\"Corsair 2x8GB\"");
 
     // Client 2 (which edited nothing) picks the losing value in the review screen.
@@ -322,7 +334,11 @@ fn server_rejects_writes_to_server_owned_fields_and_foreign_devices() {
     let fake = Op {
         op_id: new_id(),
         device_id: w.clients[0].replica.device_id.clone(),
-        hlc: partslab_core::Hlc { ms: T0, counter: 0, node: partslab_core::hlc::node_for(&w.clients[0].replica.device_id) },
+        hlc: partslab_core::Hlc {
+            ms: T0,
+            counter: 0,
+            node: partslab_core::hlc::node_for(&w.clients[0].replica.device_id),
+        },
         entity: "conflict".into(),
         entity_id: new_id(),
         field: "winner_value".into(),
@@ -338,20 +354,34 @@ fn server_rejects_writes_to_server_owned_fields_and_foreign_devices() {
 #[test]
 fn spec_values_are_materialized_for_filtering() {
     let mut w = World::new(1);
-    let id = w.c(0).create("item", &[
-        ("name", json!("Kingston Fury")),
-        ("spec.mem_type", json!("DDR4")),
-        ("spec.capacity_gb", json!(16)),
-        ("spec.speed_mhz", json!(3200)),
-    ]).unwrap();
+    let id = w
+        .c(0)
+        .create(
+            "item",
+            &[
+                ("name", json!("Kingston Fury")),
+                ("spec.mem_type", json!("DDR4")),
+                ("spec.capacity_gb", json!(16)),
+                ("spec.speed_mhz", json!(3200)),
+            ],
+        )
+        .unwrap();
     w.sync_all();
-    let hits: i64 = w.server.conn.query_row(
-        "SELECT count(*) FROM items i
+    let hits: i64 = w
+        .server
+        .conn
+        .query_row(
+            "SELECT count(*) FROM items i
            JOIN item_specs t ON t.item_id = i.id AND t.key = 'mem_type' AND t.text_value = 'ddr4' COLLATE NOCASE
            JOIN item_specs c ON c.item_id = i.id AND c.key = 'capacity_gb' AND c.num_value >= 16
-         WHERE i.deleted = 0", [], |r| r.get(0)).unwrap();
+         WHERE i.deleted = 0",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
     assert_eq!(hits, 1);
-    let fts: String = w.c(0).conn.query_row("SELECT item_id FROM items_fts WHERE items_fts MATCH 'ddr4'", [], |r| r.get(0)).unwrap();
+    let fts: String =
+        w.c(0).conn.query_row("SELECT item_id FROM items_fts WHERE items_fts MATCH 'ddr4'", [], |r| r.get(0)).unwrap();
     assert_eq!(fts, id);
     w.c(0).set("item", &id, "spec.speed_mhz", Value::Null).unwrap();
     w.sync_all();
@@ -402,25 +432,49 @@ fn random_step(w: &mut World, rng: &mut Rng) {
             let pick = |v: &Vec<String>, rng: &mut Rng| v[rng.below(v.len() as u64) as usize].clone();
             match rng.below(12) {
                 0 | 1 => {
-                    r.create("item", &[("name", json!(format!("part-{}", rng.below(1000)))),
-                                       ("tracking", json!("stock")), ("qty", json!(rng.below(20)))]).unwrap();
+                    r.create(
+                        "item",
+                        &[
+                            ("name", json!(format!("part-{}", rng.below(1000)))),
+                            ("tracking", json!("stock")),
+                            ("qty", json!(rng.below(20))),
+                        ],
+                    )
+                    .unwrap();
                 }
                 2 => {
-                    r.create("location", &[("name", json!(format!("bin-{}", rng.below(100)))), ("kind", json!("bin"))]).unwrap();
+                    r.create("location", &[("name", json!(format!("bin-{}", rng.below(100)))), ("kind", json!("bin"))])
+                        .unwrap();
                 }
                 _ if items.is_empty() => {}
-                3 | 4 => { r.set("item", &pick(&items, rng), "name", json!(format!("renamed-{}", rng.below(5)))).unwrap(); }
-                5 | 6 => { r.delta("item", &pick(&items, rng), "qty", rng.below(7) as i64 - 3).unwrap(); }
-                7 => { r.set("item", &pick(&items, rng), "qty", json!(rng.below(30))).unwrap(); }
-                8 => { r.set("item", &pick(&items, rng), "spec.capacity_gb", json!([8, 16, 32][rng.below(3) as usize])).unwrap(); }
-                9 if !locs.is_empty() => { r.set("item", &pick(&items, rng), "location_id", json!(pick(&locs, rng))).unwrap(); }
+                3 | 4 => {
+                    r.set("item", &pick(&items, rng), "name", json!(format!("renamed-{}", rng.below(5)))).unwrap();
+                }
+                5 | 6 => {
+                    r.delta("item", &pick(&items, rng), "qty", rng.below(7) as i64 - 3).unwrap();
+                }
+                7 => {
+                    r.set("item", &pick(&items, rng), "qty", json!(rng.below(30))).unwrap();
+                }
+                8 => {
+                    r.set("item", &pick(&items, rng), "spec.capacity_gb", json!([8, 16, 32][rng.below(3) as usize]))
+                        .unwrap();
+                }
+                9 if !locs.is_empty() => {
+                    r.set("item", &pick(&items, rng), "location_id", json!(pick(&locs, rng))).unwrap();
+                }
                 10 => {
                     let id = pick(&items, rng);
-                    if rng.chance(50) { r.delete("item", &id).unwrap(); } else { r.restore("item", &id).unwrap(); }
+                    if rng.chance(50) {
+                        r.delete("item", &id).unwrap();
+                    } else {
+                        r.restore("item", &id).unwrap();
+                    }
                 }
                 _ => {
                     let open: Vec<String> = {
-                        let mut s = r.conn.prepare("SELECT id FROM conflicts WHERE status = 'open' ORDER BY id").unwrap();
+                        let mut s =
+                            r.conn.prepare("SELECT id FROM conflicts WHERE status = 'open' ORDER BY id").unwrap();
                         s.query_map([], |r| r.get(0)).unwrap().map(|r| r.unwrap()).collect()
                     };
                     if !open.is_empty() {
@@ -455,7 +509,10 @@ fn randomized_partitions_converge() {
         }
         w.assert_converged();
         total_conflicts += open_conflicts(&w.server.conn)
-            + w.server.conn.query_row::<i64, _, _>("SELECT count(*) FROM conflicts WHERE status != 'open'", [], |r| r.get(0)).unwrap();
+            + w.server
+                .conn
+                .query_row::<i64, _, _>("SELECT count(*) FROM conflicts WHERE status != 'open'", [], |r| r.get(0))
+                .unwrap();
     }
     assert!(total_conflicts > 0, "simulation should exercise the conflict path");
 }
@@ -468,7 +525,9 @@ fn merge_is_order_independent() {
     for _ in 0..300 {
         random_step(&mut w, &mut rng);
     }
-    for c in w.clients.iter_mut() { c.online = true; }
+    for c in w.clients.iter_mut() {
+        c.online = true;
+    }
     w.advance(120_000);
     w.sync_all();
     let all = w.server.pull(0, 1_000_000).unwrap().ops;
@@ -478,12 +537,16 @@ fn merge_is_order_independent() {
         for k in (1..ops.len()).rev() {
             ops.swap(k, rng.below(k as u64 + 1) as usize);
         }
-        if round == 0 { ops.reverse(); }
+        if round == 0 {
+            ops.reverse();
+        }
         let conn = Connection::open_in_memory().unwrap();
         partslab_core::db::init_client(&conn).unwrap();
         for op in &ops {
             store::apply(&conn, op).unwrap();
-            if rng.chance(10) { store::apply(&conn, op).unwrap(); } // duplicate delivery
+            if rng.chance(10) {
+                store::apply(&conn, op).unwrap();
+            } // duplicate delivery
         }
         assert_eq!(snapshot(&conn), want, "round {round}: replay order changed the result");
     }
