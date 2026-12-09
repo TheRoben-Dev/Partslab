@@ -62,6 +62,9 @@ jobs:
           sudo partslab-pair --url https://ci.example.ts.net | tail -1
           sudo systemctl restart partslabd && sleep 1 && systemctl is-active partslabd
           sudo find /var/lib/private/partslab -user root | (! grep .)   # no root-owned files
+      - name: Service logs
+        if: always()
+        run: sudo journalctl -u partslabd --no-pager -n 100 || true
       - uses: actions/upload-artifact@v4
         with:
           name: partslab-server-deb-${{ matrix.arch }}
