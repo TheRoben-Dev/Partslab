@@ -14,16 +14,18 @@ _Last updated: 2026-12-09. This section is kept current with every PR._
 |---|---|
 | 1. Foundations: schema, sync engine + offline/conflict simulations, `partslabd` server, packaging, CI | ✅ done (PR #1) |
 | 2a. Svelte PWA: SQLite-wasm local store, TS merge engine (conformance-tested against Rust), pairing, sync indicator, items/locations/categories, spec search | ✅ done (PR #2) |
-| 2b. PWA: barcode/QR scanning, label PDFs (A4 sheets), photos + attachments | 🔍 in review (PR #3) |
+| 2b. PWA: barcode/QR scanning, label PDFs (A4 sheets), photos + attachments | ✅ done (PR #3) |
 | 3. Tauri desktop app (Windows/macOS/Linux, Steam Deck / ROG Ally) | planned |
 | 4. v1.0: loans + reminders, warranty/RMA alerts, low-stock alerts, insurance export, bin moves, CSV import, OpenAPI, multi-user roles | planned |
+
+**MVP complete (all 6 MVP features).** Next: v1.0 features or the Tauri desktop app.
 
 **Working now:** `partslabd` (QR pairing, push/pull sync, content-addressed blobs, nightly
 backup), `.deb` + Docker image for amd64/arm64 built and smoke-tested in CI. The
 installable PWA served by `partslabd` (search, items with typed specs and stock counts, places
 tree, categories with spec fields, conflict review, pairing, sync status), checked end to end
 in CI with two Chrome profiles syncing through a real server, including offline edits.
-With PR #3: photos/receipts/manuals per item (resized on device, content-addressed, synced so
+Also: photos/receipts/manuals per item (resized on device, content-addressed, synced so
 every device keeps a full copy), camera scanning (native BarcodeDetector, self-hosted zxing-wasm
 fallback; scan a bin to see its contents, unknown barcode → new item), and A4 QR label PDFs
 (4 Avery-style presets, partly-used sheets, printer nudge). CI also asserts the app never
