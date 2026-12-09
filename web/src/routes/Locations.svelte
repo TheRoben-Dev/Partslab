@@ -105,6 +105,7 @@
   {:else}
     <div class="row">
       <h1 class="grow">{here.location.name ?? 'Unnamed'} {#if here.location.code}<span class="chip mono">{here.location.code}</span>{/if}</h1>
+      <a class="btn" href="#/labels?loc={id}">Label</a>
       <button onclick={startEdit}>Edit</button>
       <a class="btn primary" href="#/new?loc={id}">Add item here</a>
     </div>

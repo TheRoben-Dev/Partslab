@@ -96,10 +96,17 @@ planned fix if it shows up.
 
 * Scanning: `BarcodeDetector` where available (Chrome/Android), self-hosted `zxing-wasm`
   fallback (iOS Safari). Needs HTTPS, hence `tailscale serve`.
-* QR payload: `https://<host>/#/l/<code>`. Scanning a bin opens the bin's contents; scanning
+* QR payload: `https://<host>/#/l/<code>`. Codes are short Crockford base32 (`L-7KQ2MX` for
+  places, `I-0F3K9A` for items) derived from the UUID, assigned when a label is first printed,
+  and typeable if a QR is damaged. zxing's wasm is bundled and served by `partslabd` (its
+  default jsDelivr download is overridden); the e2e test fails on any off-origin request. Scanning a bin opens the bin's contents; scanning
   an unknown manufacturer barcode offers "add item with this barcode".
-* Labels: PDF generated **on the device** (works offline) with presets for common A4 sheets
-  (e.g. 65-up 38×21 mm, 24-up 64×34 mm, 21-up 63.5×38 mm), start offset for partly used sheets.
+* Labels: PDF generated **on the device** (works offline, pdf-lib, vector QR) with presets for
+  A4 sheets L7651 (65-up 38.1×21.2), L7159 (24-up 63.5×33.9), L7160 (21-up 63.5×38.1) and
+  L7163 (14-up 99.1×38.1), a start offset for partly used sheets and an x/y nudge for printers.
+* Photos: downscaled on the device (long edge 2048 px, JPEG), stored as content-addressed blobs
+  in OPFS (`blobs/<sha256>`), uploaded before the op that references them, and downloaded by
+  every device on sync (full local copy).
 
 ## Security
 

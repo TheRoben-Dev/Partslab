@@ -3,6 +3,9 @@
 // sends RPCs; all reads/writes happen here so the UI never blocks on SQLite.
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
 import { WasmDb } from '../engine/db';
+import { assignCodes, resolveScan } from '../engine/codes';
+import { newId } from '../engine/replica';
+import { getBlob, hasBlob, initBlobs, putBlob, sha256Hex } from './blobs';
 import { getState, Replica, setState } from '../engine/replica';
 import { search } from '../engine/search';
 import { HttpError, HttpTransport, syncOnce } from '../engine/sync';
@@ -30,6 +33,7 @@ async function init() {
     db = new WasmDb(new sqlite3.oo1.DB(':memory:'));
   }
   replica = Replica.open(db);
+  await initBlobs();
   setInterval(() => void sync(), 60_000);
   void sync();
 }
@@ -65,7 +69,10 @@ async function sync(): Promise<SyncStatus> {
   syncing = true;
   emit({ event: 'status', status: status() });
   try {
+    // Blobs first: an attachment op must never reach other devices before its bytes.
+    await uploadBlobs(url, token);
     const stats = await syncOnce(replica, new HttpTransport(url, token));
+    await downloadBlobs(url, token);
     setState(db, 'last_sync_at', String(Date.now()));
     if (!stats.rejected) setState(db, 'last_error', '');
     if (stats.applied) emit({ event: 'changed' });
@@ -81,6 +88,94 @@ async function sync(): Promise<SyncStatus> {
   const s = status();
   emit({ event: 'status', status: s });
   return s;
+}
+
+const auth = (token: string) => ({ authorization: `Bearer ${token}` });
+
+async function uploadBlobs(url: string, token: string) {
+  const db = replica.db;
+  for (const { sha256 } of db.all<{ sha256: string }>("SELECT sha256 FROM blob_queue WHERE direction = 'up' LIMIT 50")) {
+    const bytes = await getBlob(sha256);
+    if (!bytes) {
+      db.run('DELETE FROM blob_queue WHERE sha256 = ?1', [sha256]);
+      continue;
+    }
+    const res = await fetch(`${url}/api/v1/blobs/${sha256}`, { method: 'PUT', headers: auth(token), body: bytes });
+    if (!res.ok) throw new Error(`blob upload failed (${res.status})`);
+    db.run('DELETE FROM blob_queue WHERE sha256 = ?1', [sha256]);
+  }
+}
+
+/** Full local copy: fetch every attachment blob this device doesn't have yet (a few per sync). */
+async function downloadBlobs(url: string, token: string) {
+  const missing = replica.db
+    .all<{ sha256: string }>('SELECT DISTINCT sha256 FROM attachments WHERE deleted = 0 AND sha256 IS NOT NULL')
+    .filter((r) => !hasBlob(r.sha256))
+    .slice(0, 25);
+  for (const { sha256 } of missing) await fetchBlob(url, token, sha256).catch(() => undefined);
+}
+
+async function fetchBlob(url: string, token: string, sha: string): Promise<ArrayBuffer | null> {
+  const res = await fetch(`${url}/api/v1/blobs/${sha}`, { headers: auth(token) });
+  if (!res.ok) return null;
+  const bytes = await res.arrayBuffer();
+  if ((await sha256Hex(bytes)) !== sha) return null;
+  await putBlob(sha, bytes);
+  return bytes;
+}
+
+async function readBlob(sha: string): Promise<ArrayBuffer | null> {
+  const local = await getBlob(sha);
+  if (local) return local;
+  const url = getState(replica.db, 'server_url');
+  const token = getState(replica.db, 'token');
+  return url && token && online ? fetchBlob(url, token, sha).catch(() => null) : null;
+}
+
+async function addAttachment(ownerType: string, ownerId: string, kind: string, filename: string, mime: string, bytes: ArrayBuffer) {
+  const sha = await sha256Hex(bytes);
+  await putBlob(sha, bytes);
+  const db = replica.db;
+  db.run("INSERT OR IGNORE INTO blob_queue(sha256, direction) VALUES (?1, 'up')", [sha]);
+  const sort = db.get<{ n: number }>('SELECT count(*) AS n FROM attachments WHERE owner_type = ?1 AND owner_id = ?2', [ownerType, ownerId])!.n;
+  return mutate(() =>
+    replica.create('attachment', { owner_type: ownerType, owner_id: ownerId, kind, sha256: sha, mime, size: bytes.byteLength, filename, sort }),
+  );
+}
+
+function listAttachments(ownerType: string, ownerId: string) {
+  return replica.db.all<{ id: string; kind: string; sha256: string; mime: string; size: number; filename: string | null }>(
+    'SELECT id, kind, sha256, mime, size, filename FROM attachments WHERE owner_type = ?1 AND owner_id = ?2 AND deleted = 0 ORDER BY sort, id',
+    [ownerType, ownerId],
+  );
+}
+
+/** Label data for the given places/items, assigning short codes to anything without one. */
+function labelEntries(locationIds: string[], itemIds: string[]) {
+  const db = replica.db;
+  const locCodes = assignCodes(db, 'location', locationIds);
+  const itemCodes = assignCodes(db, 'item', itemIds);
+  if (locCodes.size || itemCodes.size) {
+    mutate(() =>
+      db.tx(() => {
+        for (const [id, code] of locCodes) replica.set('location', id, 'code', code);
+        for (const [id, code] of itemCodes) replica.set('item', id, 'label_code', code);
+      }),
+    );
+  }
+  const out: { code: string; title: string; subtitle: string }[] = [];
+  for (const id of locationIds) {
+    const l = db.get<{ name: string | null; code: string }>('SELECT name, code FROM locations WHERE id = ?1', [id]);
+    if (l) out.push({ code: l.code, title: l.name ?? '', subtitle: q.locationPath(db, id).slice(0, -1).map((p) => p.name).join(' / ') });
+  }
+  for (const id of itemIds) {
+    const i = db.get<{ name: string | null; label_code: string; location_id: string | null }>(
+      'SELECT name, label_code, location_id FROM items WHERE id = ?1',
+      [id],
+    );
+    if (i) out.push({ code: i.label_code, title: i.name ?? '', subtitle: q.locationPath(db, i.location_id).map((p) => p.name).join(' / ') });
+  }
+  return out;
 }
 
 async function pair(serverUrl: string, code: string, deviceName: string) {
@@ -128,6 +223,12 @@ const api = {
   restore: (entity: string, id: string) => mutate(() => void replica.restore(entity, id)),
   adjustQty: (id: string, amount: number) => mutate(() => void replica.delta('item', id, 'qty', amount)),
   resolveConflict: (id: string, takeLoser: boolean) => mutate(() => replica.resolveConflict(id, takeLoser)),
+  addAttachment,
+  listAttachments,
+  readBlob,
+  resolveScan: (text: string) => resolveScan(replica.db, text),
+  labelEntries,
+  newId: () => newId(),
 };
 
 export type Api = typeof api;
