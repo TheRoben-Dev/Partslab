@@ -1,0 +1,7 @@
+# /etc/default/partslab — read by partslabd.service
+# Keep on loopback; `tailscale serve --bg 8787` provides HTTPS on your tailnet.
+PARTSLAB_LISTEN=127.0.0.1:8787
+# Used by `partslabd pair` to build the QR link.
+#PARTSLAB_PUBLIC_URL=https://myserver.tailnet-name.ts.net
+PARTSLAB_BACKUP_INTERVAL_HOURS=24
+RUST_LOG=info

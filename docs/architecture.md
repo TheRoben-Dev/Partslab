@@ -1,0 +1,123 @@
+# Partslab architecture
+
+Offline-first home inventory. Every device holds a full local copy and works with no network;
+changes sync through one small self-hosted server on the LAN / tailnet. No cloud services.
+
+## Assumptions (defaults, change any of them)
+
+The "My setup" section was left blank, so these defaults are baked in:
+
+| Topic | Assumed | What changes if different |
+|---|---|---|
+| Server | Ubuntu 24.04, **amd64** (arm64 also built) | nothing, both arches are first-class |
+| Users | **single user**, schema ready for household logins with roles (`owner`/`editor`/`viewer`) | v1.0 adds a user admin screen; data model already has `users`, `devices.user_id`, `ops.user_id` |
+| Mobile | **PWA first** (iOS Safari + Android Chrome) | native wrappers later via Tauri mobile if the PWA hits limits |
+| Labels | **A4 sticker sheets + QR** (Avery-style presets) | thermal printer = different PDF page size; Gridfinity = STL/3MF export later |
+
+## Components
+
+```
+           ┌─────────────── tailnet / LAN only ────────────────┐
+ Phone PWA │  HTTPS (tailscale serve)      ┌──────────────────┐ │
+ Desktop   ├──────────────────────────────▶│ partslabd (Rust) │ │
+ (Tauri)   │  /api/v1/sync/push|pull       │  axum + SQLite   │ │
+ Steam Deck│  /api/v1/blobs/<sha256>       │  WAL, one binary │ │
+           │  /  (serves the PWA build)    └───────┬──────────┘ │
+           └───────────────────────────────────────┼────────────┘
+                                                   ▼
+                       /var/lib/partslab/{partslab.db, blobs/}
+                       nightly → /var/lib/partslab-backup  ← restic picks it up
+```
+
+* **`shared/core`** (Rust crate `partslab-core`): the only place the data model and merge rules
+  live. HLC, op wire format, entity registry, merge engine (`store::apply`), server log
+  (`server::ServerCore`), client replica (`client::Replica`) and the sync loop (`sync::sync_once`).
+  The server and the Tauri app link it natively.
+* **`shared/schema/*.sql`**: the SQL schema, identical on server and clients
+  (`001_entities.sql`), plus server-only (`002_server.sql`) and client-only (`002_client.sql`)
+  tables. A unit test fails if the Rust registry and the SQL drift apart.
+* **`server`** (`partslabd`): thin HTTP layer: pairing, push/pull, blobs, backups, serves the PWA.
+  Binds to `127.0.0.1:8787`; `tailscale serve` terminates HTTPS (needed for camera scanning).
+* **`web`** (Svelte PWA): SQLite-wasm on OPFS as the local store (same SQL schema, FTS5 for
+  search). The merge engine is a small TypeScript port of `store.rs`, kept honest by
+  **conformance fixtures**: the Rust simulation exports op logs + expected table snapshots as
+  JSON and the TS test suite must reproduce them byte for byte. Wire types are generated from
+  the Rust structs (`ts-rs`) into `shared/types`.
+* **`desktop`** (Tauri 2): reuses the Svelte UI; local store and sync run in Rust through
+  `partslab-core` directly (no TS port needed). Builds for Windows, macOS, Linux (AppImage for
+  Steam Deck / ROG Ally on SteamOS or Bazzite; plain Windows build for a stock Ally).
+
+### Why SQLite-wasm instead of IndexedDB
+One schema everywhere, real indexes and FTS5 for the <100 ms search target, and the same search
+SQL on every platform. OPFS is supported in current Safari, Chrome and Firefox. IndexedDB stays
+only for the device token (non-exportable) and as a fallback-free requirement check at startup.
+
+## Data model
+
+All synced tables use UUIDv7 text ids created on the device, nullable columns (fields arrive
+independently) and a `deleted` tombstone flag. See `shared/schema/001_entities.sql`.
+
+* **locations**: tree via `parent_id` (site > room > furniture > shelf > bin), `code` printed on labels.
+* **categories**: tree; **spec_fields** define typed specs per category (number with canonical
+  unit, enum with options, text, bool); children inherit ancestors' fields.
+* **items**: `tracking = 'unit'` (serial, condition) or `'stock'` (`qty` counter +
+  `low_stock_threshold`). Specs are fields named `spec.<key>` and are materialized into
+  `item_specs(num_value | text_value)` with indexes for range and enum filters.
+* **purchases** (price in minor units + currency, store, order ref, warranty end, receipt),
+  **rmas**, **loans** (borrower, due, reminder, returned), **attachments** (content-addressed
+  blobs: photo, receipt, manual).
+* **conflicts**: created by the server, synced like any entity, resolved by an op on `status`.
+* **History / audit**: the server's `ops` table is the audit log (who, which device, which
+  field, old → new via `field_clock` replay). No separate history table to keep in sync.
+
+## Search (local, <100 ms)
+
+Query string → small parser → one SQL statement against the local DB:
+
+* free text → `items_fts MATCH` (name, manufacturer, model, serial, barcode, notes, spec values)
+* `DDR4`, `SATA` → also matches enum spec values and category names (case-insensitive)
+* `>= 16GB`, `<2TB`, `3200MHz` → numeric filter on the spec field whose unit matches,
+  with unit normalization (TB→GB, GHz→MHz)
+* `in garage` → recursive CTE over the location subtree whose name matches
+* `low`, `lent`, `warranty<30d` → saved filters for v1.0 alerts
+
+Expected size is thousands to tens of thousands of items; indexed FTS + `item_specs` lookups
+are single-digit milliseconds in SQLite-wasm at that size. A benchmark with 50k synthetic items
+goes into the web test suite.
+
+## Scanning and labels
+
+* Scanning: `BarcodeDetector` where available (Chrome/Android), self-hosted `zxing-wasm`
+  fallback (iOS Safari). Needs HTTPS, hence `tailscale serve`.
+* QR payload: `https://<host>/#/l/<code>`. Scanning a bin opens the bin's contents; scanning
+  an unknown manufacturer barcode offers "add item with this barcode".
+* Labels: PDF generated **on the device** (works offline) with presets for common A4 sheets
+  (e.g. 65-up 38×21 mm, 24-up 64×34 mm, 21-up 63.5×38 mm), start offset for partly used sheets.
+
+## Security
+
+* Server listens on loopback only; exposure is via Tailscale (`tailscale serve`), never the
+  public internet. No accounts in any cloud.
+* Pairing: `partslabd pair` prints a QR with a one-time, 10-minute code. The device redeems it
+  for a 256-bit token; the server stores only its SHA-256. Revoke = `devices.revoked = 1`.
+* Every pushed op must carry the authenticated device's id and HLC node; server-owned fields
+  (conflict records) cannot be written by devices.
+* systemd unit: `DynamicUser`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`,
+  `NoNewPrivileges`, empty capability set, syscall filter, `StateDirectory` for data.
+
+## Backups
+
+`partslabd serve --backup-dir …` runs an SQLite online backup (integrity-checked before it
+replaces the previous copy) and mirrors new blobs, every 24 h, tracked in the DB so restarts do
+not skip or double runs. File names are stable so restic deduplicates. `partslabd backup --out`
+runs one on demand. Restore = stop service, copy `partslab.db` + `blobs/` back, start.
+
+## Known limits / decisions to revisit
+
+* **Edit vs. delete** is not flagged as a conflict: the tombstone wins, but the concurrent edit
+  is kept on the row, so restoring the item brings it back with the edit applied.
+* The op log grows forever. At household scale (say 100k ops/year, ~20 MB) that is fine; a
+  snapshot bootstrap for new devices and tombstone compaction (using `devices.last_cursor`) are
+  planned for after v1.0.
+* GitHub repo and CI are on hold (staying local for now). CI plan when a repo exists: test,
+  clippy, `cargo deb` + Docker buildx for amd64 and arm64.

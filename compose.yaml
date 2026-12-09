@@ -1,0 +1,17 @@
+# docker compose up -d   then:   sudo tailscale serve --bg 8787
+services:
+  partslab:
+    build: .
+    image: partslab/partslabd:local
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8787:8787"   # loopback only; Tailscale provides HTTPS
+    volumes:
+      - ./data:/data
+      - ./backup:/backup          # point restic here
+    environment:
+      PARTSLAB_PUBLIC_URL: ${PARTSLAB_PUBLIC_URL:-}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    user: "65532:65532"

@@ -1,0 +1,47 @@
+[package]
+name = "partslab-server"
+description = "Partslab self-hosted sync server (partslabd)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "partslabd"
+path = "src/main.rs"
+
+[dependencies]
+partslab-core = { path = "../shared/core" }
+rusqlite = { workspace = true, features = ["backup"] }
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+axum = "0.8"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal", "fs"] }
+tower-http = { version = "0.7", features = ["fs", "trace"] }
+clap = { version = "4", features = ["derive", "env"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+sha2 = "0.11"
+getrandom = "0.4"
+qrcode = { version = "0.15", default-features = false }
+anyhow = "1"
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"
+
+# `cargo deb -p partslab-server` (cargo-deb). Hardened unit, DynamicUser: no user creation needed.
+[package.metadata.deb]
+name = "partslab-server"
+maintainer = "Partslab"
+section = "net"
+priority = "optional"
+depends = "$auto"
+extended-description = "Self-hosted sync server for the Partslab offline-first inventory app."
+assets = [
+  ["target/release/partslabd", "usr/bin/", "755"],
+  ["../README.md", "usr/share/doc/partslab-server/README.md", "644"],
+  ["../packaging/deb/partslab.default", "etc/default/partslab", "644"],
+]
+conf-files = ["/etc/default/partslab"]
+systemd-units = { unit-name = "partslabd", unit-scripts = "../packaging/systemd/", enable = true, start = true }

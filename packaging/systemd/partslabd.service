@@ -1,0 +1,51 @@
+[Unit]
+Description=Partslab inventory sync server
+Documentation=file:///usr/share/doc/partslab-server/README.md
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=-/etc/default/partslab
+ExecStart=/usr/bin/partslabd serve
+Restart=on-failure
+RestartSec=3
+
+# Data in /var/lib/partslab, backups in /var/lib/partslab-backup (point restic at it).
+DynamicUser=yes
+StateDirectory=partslab partslab-backup
+StateDirectoryMode=0750
+Environment=PARTSLAB_DATA_DIR=/var/lib/partslab
+Environment=PARTSLAB_BACKUP_DIR=/var/lib/partslab-backup
+Environment=PARTSLAB_WEB_DIR=/usr/share/partslab/web
+UMask=0077
+
+# Hardening
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+NoNewPrivileges=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+
+[Install]
+WantedBy=multi-user.target
