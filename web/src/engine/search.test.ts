@@ -62,6 +62,27 @@ describe('search', () => {
     expect(names(search(r.db, '>=3.5GHz'))).toEqual(['Corsair Vengeance']);
   });
 
+  it('is: filters (lent, rma, warranty, low) combine with text and scope', async () => {
+    const { r, ids } = await seeded();
+    const far = new Date(Date.now() + 400 * 86_400_000).toISOString().slice(0, 10);
+    r.create('loan', { item_id: ids.k16, borrower: 'Alex' });
+    const back = r.create('loan', { item_id: ids.c32, borrower: 'Sam' });
+    r.update('loan', back, { returned_on: '2026-01-01' });
+    r.create('rma', { item_id: ids.mx, status: 'shipped' });
+    r.create('rma', { item_id: ids.nvme, status: 'closed' });
+    r.create('purchase', { item_id: ids.nvme, warranty_until: far });
+    r.create('purchase', { item_id: ids.d5, warranty_until: '2020-01-01' });
+    r.create('item', { name: 'M3 screws', tracking: 'stock', qty: 2, low_stock_threshold: 5 });
+    expect(parseQuery('is:lent ddr4').flags).toEqual(['lent']);
+    expect(parseQuery('is:bogus').terms).toEqual(['is:bogus']);
+    expect(names(search(r.db, 'is:lent'))).toEqual(['Kingston Fury 2x8GB']);
+    expect(names(search(r.db, 'is:rma'))).toEqual(['Crucial MX500']);
+    expect(names(search(r.db, 'is:warranty'))).toEqual(['Samsung 980 Pro']);
+    expect(names(search(r.db, 'is:expired'))).toEqual(['G.Skill Trident Z5']);
+    expect(names(search(r.db, 'is:low'))).toEqual(['M3 screws']);
+    expect(names(search(r.db, 'is:lent in garage'))).toEqual([]);
+  });
+
   it('prefix text search, deleted items disappear', async () => {
     const { r, ids } = await seeded();
     expect(names(search(r.db, 'kings'))).toEqual(['Kingston Fury 2x8GB']);

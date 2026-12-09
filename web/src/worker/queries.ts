@@ -182,3 +182,38 @@ export function listConflicts(db: Db): Conflict[] {
       ORDER BY c.id`,
   );
 }
+
+export interface Purchase {
+  id: string; price_cents: number | null; currency: string | null; store: string | null; order_ref: string | null;
+  purchased_on: string | null; warranty_until: string | null; receipt_id: string | null; notes: string | null;
+}
+export interface Loan {
+  id: string; borrower: string | null; qty: number | null; lent_on: string | null; due_on: string | null;
+  remind_at: string | null; returned_on: string | null; notes: string | null;
+}
+export interface Rma {
+  id: string; vendor: string | null; rma_number: string | null; status: string | null;
+  opened_on: string | null; closed_on: string | null; notes: string | null;
+}
+export interface ItemRecords { purchases: Purchase[]; loans: Loan[]; rmas: Rma[] }
+
+/** Purchases, loans and RMAs of one item, newest first. */
+export function itemRecords(db: Db, itemId: string): ItemRecords {
+  return {
+    purchases: db.all<Purchase>(
+      `SELECT id, price_cents, currency, store, order_ref, purchased_on, warranty_until, receipt_id, notes
+         FROM purchases WHERE item_id = ?1 AND deleted = 0 ORDER BY purchased_on DESC, id`,
+      [itemId],
+    ),
+    loans: db.all<Loan>(
+      `SELECT id, borrower, qty, lent_on, due_on, remind_at, returned_on, notes FROM loans
+        WHERE item_id = ?1 AND deleted = 0 ORDER BY returned_on IS NOT NULL, lent_on DESC, id`,
+      [itemId],
+    ),
+    rmas: db.all<Rma>(
+      `SELECT id, vendor, rma_number, status, opened_on, closed_on, notes FROM rmas
+        WHERE item_id = ?1 AND deleted = 0 ORDER BY opened_on DESC, id`,
+      [itemId],
+    ),
+  };
+}

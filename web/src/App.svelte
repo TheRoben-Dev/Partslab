@@ -10,7 +10,11 @@
   import Settings from './routes/Settings.svelte';
   import Scan from './routes/Scan.svelte';
   import Labels from './routes/Labels.svelte';
+  import Alerts from './routes/Alerts.svelte';
   import { sync, db } from './lib/client.svelte';
+  import { startNotifications } from './lib/notify.svelte';
+
+  startNotifications();
 
   // #/l/<code>: what our printed QR labels point to.
   $effect(() => {
@@ -27,6 +31,7 @@
     { href: '#/locations', label: 'Places', icon: '▦', match: (p: string) => p.startsWith('/loc') },
     { href: '#/new', label: 'Add', icon: '+', match: (p: string) => p === '/new', primary: true },
     { href: '#/scan', label: 'Scan', icon: '⌗', match: (p: string) => p === '/scan' },
+    { href: '#/alerts', label: 'Alerts', icon: '!', match: (p: string) => p === '/alerts', desktop: true },
     { href: '#/labels', label: 'Labels', icon: '▤', match: (p: string) => p === '/labels', desktop: true },
     { href: '#/categories', label: 'Types', icon: '◈', match: (p: string) => p.startsWith('/categories'), desktop: true },
     { href: '#/settings', label: 'Sync', icon: '⇅', match: (p: string) => ['/settings', '/pair', '/conflicts'].includes(p) },
@@ -55,6 +60,9 @@
   <header>
     <a class="brand mono" href="#/">parts<span>lab</span></a>
     <span class="spacer"></span>
+    {#if (sync.status?.alerts ?? 0) > 0}
+      <a class="chip accent" href="#/alerts">{sync.status?.alerts} alert{sync.status?.alerts === 1 ? '' : 's'}</a>
+    {/if}
     {#if (sync.status?.conflicts ?? 0) > 0}
       <a class="chip warn" href="#/conflicts">{sync.status?.conflicts} conflict{sync.status?.conflicts === 1 ? '' : 's'}</a>
     {/if}
@@ -65,6 +73,7 @@
     {#each nav as n (n.href)}
       <a href={n.href} class:active={n.match(route.path)} class:primary={n.primary} class:desktop={n.desktop}>
         <span class="ico" aria-hidden="true">{n.icon}</span><span class="lbl">{n.label}</span>
+        {#if n.href === '#/alerts' && (sync.status?.alerts ?? 0) > 0}<span class="badge">{sync.status?.alerts}</span>{/if}
       </a>
     {/each}
   </nav>
@@ -88,6 +97,8 @@
       <Settings />
     {:else if route.path === '/scan'}
       <Scan />
+    {:else if route.path === '/alerts'}
+      <Alerts />
     {:else if route.path === '/labels'}
       <Labels />
     {:else if route.parts[0] === 'l'}
@@ -116,6 +127,7 @@
   nav a:hover { background: var(--surface); color: var(--text); text-decoration: none; }
   nav a.active { background: var(--surface-2); color: var(--text); }
   nav a.primary { color: var(--accent); }
+  .badge { margin-left: auto; font: 11px/1.5 var(--mono); padding: 0 .4rem; border-radius: 8px; background: var(--warn); color: #1b1300; }
   .ico { width: 1.2em; text-align: center; font-size: 1.05rem; }
   main { grid-area: main; padding: 1rem clamp(.75rem, 3vw, 2rem) 6rem; max-width: 1100px; width: 100%; }
 

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { db, sync } from '../lib/client.svelte';
   import { timeAgo } from '../lib/format';
+  import { notify } from '../lib/notify.svelte';
 
   const s = $derived(sync.status);
   let persisted = $state<boolean | null>(null);
@@ -29,6 +30,19 @@
     </div>
   </div>
 {/if}
+
+<h3>Notifications</h3>
+<div class="card">
+  {#if !notify.supported}
+    <p class="muted">This browser has no notification support.</p>
+  {:else}
+    <label class="row"><input type="checkbox" checked={notify.enabled} disabled={notify.permission === 'denied'}
+      onchange={(e) => (e.currentTarget.checked ? notify.enable() : notify.disable())} />
+      Notify me about overdue loans, reminders, warranties ending and low stock</label>
+    <p class="muted small">Computed on this device, no push service involved. Notifications fire while Partslab is open (a tab or the installed app).
+      {#if notify.permission === 'denied'}Blocked in this browser's site settings.{/if}</p>
+  {/if}
+</div>
 
 <h3>Keyboard</h3>
 <p class="muted"><kbd>/</kbd> or <kbd>Ctrl K</kbd> search · <kbd>↑</kbd><kbd>↓</kbd> <kbd>Enter</kbd> open result · <kbd>n</kbd> new item · <kbd>Ctrl S</kbd> save · <kbd>Esc</kbd> back</p>

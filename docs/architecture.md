@@ -85,7 +85,8 @@ Query string → small parser → one SQL statement against the local DB:
 * `>= 16GB`, `<2TB`, `3200MHz` → numeric filter on the spec field whose unit matches,
   with unit normalization (TB→GB, GHz→MHz)
 * `in garage` → recursive CTE over the location subtree whose name matches
-* `low`, `lent`, `warranty<30d` → saved filters for v1.0 alerts
+* `is:low`, `is:lent`, `is:rma`, `is:warranty` (still covered), `is:expired` → state filters,
+  combinable with everything above (`is:lent in garage`)
 
 Measured in the web test suite (SQLite-wasm, Node, 20k synthetic items): median 2 to 44 ms per
 query, worst case a broad prefix like `part 1999` that matches every row. Phones are slower than
@@ -107,6 +108,22 @@ planned fix if it shows up.
 * Photos: downscaled on the device (long edge 2048 px, JPEG), stored as content-addressed blobs
   in OPFS (`blobs/<sha256>`), uploaded before the op that references them, and downloaded by
   every device on sync (full local copy).
+
+## Alerts, loans, warranty (v1.0)
+
+* Alerts are **computed on each device** from its replica (`web/src/engine/alerts.ts`), so
+  they work offline and need no server job: loans overdue / due within 3 days / reminder time
+  passed, warranties ending within 30 days (or ended in the last 30), stock at or below its
+  threshold, RMAs not yet closed. Each alert has a stable key.
+* Notifications use the local Notification API (through the service worker where available, so
+  Android works and a tap opens the item). Each key notifies once per device; a burst of more
+  than 3 becomes one summary. No Web Push: it would route through a browser vendor's push
+  service, which is a cloud dependency. They fire while the app is open; a server-side
+  notifier (e.g. ntfy/SMTP you host) is the option if that is not enough.
+* Lending counted stock writes a `qty` delta of −n with the loan and +n on return, so it merges
+  with concurrent use on other devices. Known edge: two devices that both mark the same loan
+  returned while offline add the stock back twice (the `returned_on` field converges, the
+  deltas do not); a recount fixes it.
 
 ## Security
 
