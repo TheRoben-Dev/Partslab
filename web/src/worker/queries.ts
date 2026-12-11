@@ -71,16 +71,23 @@ export function listCategories(db: Db): Category[] {
 
 export function locationPath(db: Db, id: string | null): { id: string; name: string | null }[] {
   if (!id) return [];
-  return db
-    .all<{ id: string; name: string | null; depth: number }>(
-      `WITH RECURSIVE up(id, parent_id, name, depth) AS (
-         SELECT id, parent_id, name, 0 FROM locations WHERE id = ?1
-         UNION ALL SELECT l.id, l.parent_id, l.name, up.depth + 1 FROM locations l JOIN up ON l.id = up.parent_id
-         WHERE up.depth < 32)
-       SELECT id, name, depth FROM up ORDER BY depth DESC`,
-      [id],
-    )
-    .map(({ id, name }) => ({ id, name }));
+  const rows = db.all<{ id: string; name: string | null }>(
+    `WITH RECURSIVE up(id, parent_id, name, depth) AS (
+       SELECT id, parent_id, name, 0 FROM locations WHERE id = ?1
+       UNION ALL SELECT l.id, l.parent_id, l.name, up.depth + 1 FROM locations l JOIN up ON l.id = up.parent_id
+       WHERE up.depth < 32)
+     SELECT id, name FROM up ORDER BY depth`,
+    [id],
+  );
+  // Two devices moving places into each other offline can merge into a cycle: stop at the first repeat.
+  const seen = new Set<string>();
+  const out: { id: string; name: string | null }[] = [];
+  for (const r of rows) {
+    if (seen.has(r.id)) break;
+    seen.add(r.id);
+    out.push(r);
+  }
+  return out.reverse();
 }
 
 /** Spec fields of a category and all its ancestors (ancestors first). */

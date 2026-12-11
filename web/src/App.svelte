@@ -11,6 +11,7 @@
   import Scan from './routes/Scan.svelte';
   import Labels from './routes/Labels.svelte';
   import Alerts from './routes/Alerts.svelte';
+  import Data from './routes/Data.svelte';
   import { sync, db } from './lib/client.svelte';
   import { startNotifications } from './lib/notify.svelte';
 
@@ -33,6 +34,7 @@
     { href: '#/scan', label: 'Scan', icon: '⌗', match: (p: string) => p === '/scan' },
     { href: '#/alerts', label: 'Alerts', icon: '!', match: (p: string) => p === '/alerts', desktop: true },
     { href: '#/labels', label: 'Labels', icon: '▤', match: (p: string) => p === '/labels', desktop: true },
+    { href: '#/data', label: 'Import/Export', icon: '⇄', match: (p: string) => p === '/data', desktop: true },
     { href: '#/categories', label: 'Types', icon: '◈', match: (p: string) => p.startsWith('/categories'), desktop: true },
     { href: '#/settings', label: 'Sync', icon: '⇅', match: (p: string) => ['/settings', '/pair', '/conflicts'].includes(p) },
   ];
@@ -97,6 +99,8 @@
       <Settings />
     {:else if route.path === '/scan'}
       <Scan />
+    {:else if route.path === '/data'}
+      <Data />
     {:else if route.path === '/alerts'}
       <Alerts />
     {:else if route.path === '/labels'}

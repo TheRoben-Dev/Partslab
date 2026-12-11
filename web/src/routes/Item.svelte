@@ -4,6 +4,7 @@
   import { shortDevice } from '../lib/format';
   import Attachments from '../lib/Attachments.svelte';
   import ItemRecords from '../lib/ItemRecords.svelte';
+  import { locationTree, optionLabel } from '../lib/tree';
   import type { Category, ItemDetail, Location, SpecField } from '../worker/queries';
 
   let { id }: { id: string | null } = $props();
@@ -63,21 +64,7 @@
   }
 
   /** Locations as an indented, path-ordered list for the picker. */
-  const locationOptions = $derived.by(() => {
-    const kids = new Map<string | null, Location[]>();
-    for (const l of locations) kids.set(l.parent_id, [...(kids.get(l.parent_id) ?? []), l]);
-    const ids = new Set(locations.map((l) => l.id));
-    const out: { id: string; label: string }[] = [];
-    const walk = (p: string | null, depth: number) => {
-      for (const l of kids.get(p) ?? []) {
-        out.push({ id: l.id, label: `${'  '.repeat(depth)}${l.name ?? 'Unnamed'}${l.code ? `  (${l.code})` : ''}` });
-        if (depth < 16) walk(l.id, depth + 1);
-      }
-    };
-    walk(null, 0);
-    for (const l of locations) if (l.parent_id && !ids.has(l.parent_id) && !out.some((o) => o.id === l.id)) out.push({ id: l.id, label: l.name ?? '' });
-    return out;
-  });
+  const locationOptions = $derived(locationTree(locations).map(({ l, depth }) => ({ id: l.id, label: optionLabel(l, depth) })));
 
   const extraKeys = $derived(Object.keys(specs).filter((k) => !fields.some((f) => f.key === k)));
 

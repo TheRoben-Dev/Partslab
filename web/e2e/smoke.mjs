@@ -2,7 +2,7 @@
 // Usage: node e2e/smoke.mjs <path-to-partslabd> [--screens <dir>]
 // Covers: pairing, OPFS persistence, category presets, item create with specs, spec search,
 // two-device sync, offline edits with concurrent qty deltas, reconnect, purchases/warranty,
-// stock loans and returns, alerts, is: search filters.
+// stock loans and returns, alerts, is: search filters, moving a place, CSV import, insurance export.
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -58,9 +58,14 @@ try {
     await page.locator('.pill.ok').waitFor({ timeout: 15_000 });
     return { ctx, page };
   }
+  // A full round trip that *started* after this call: wait for a newer last-sync stamp, not just a green pill.
   const synced = async (page) => {
+    const before = Number(await page.locator('.pill').getAttribute('data-synced-at'));
     await page.locator('.pill').click();
-    await page.locator('.pill.ok').waitFor({ timeout: 15_000 });
+    await page.waitForFunction((b) => {
+      const p = document.querySelector('.pill');
+      return p?.classList.contains('ok') && Number(p.getAttribute('data-synced-at')) > b;
+    }, before, { timeout: 15_000 });
   };
   const shot = async (page, name) => screens && (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: join(screens, `${name}.png`), fullPage: true }));
 
@@ -225,6 +230,48 @@ try {
       throw new Error(`${n} shows qty ${await p.locator('.qty').textContent()} after return`);
     });
   }
+
+  step('A: move the Desk (with the RAM inside) into a new Office place');
+  await A.page.goto(`${base}/#/locations`);
+  await A.page.getByPlaceholder('Name, e.g.').fill('Office');
+  await A.page.getByRole('button', { name: 'Add', exact: true }).click();
+  await A.page.locator('.list a', { hasText: 'Office' }).waitFor();
+  await A.page.goto(`${base}/#/loc/${deskId}`);
+  await A.page.getByRole('button', { name: 'Move', exact: true }).click();
+  await A.page.locator('#moveto').selectOption({ label: 'Office' });
+  await A.page.locator('form.move button.primary').click();
+  await A.page.locator('.crumbs', { hasText: 'Office' }).waitFor();
+  await synced(A.page);
+
+  step('B: CSV import (semicolon, Excel style) with preview, then search finds it in the moved Desk');
+  await synced(B.page);
+  await B.page.goto(`${base}/#/loc/${deskId}`);
+  await B.page.locator('.crumbs', { hasText: 'Office' }).waitFor({ timeout: 10_000 });
+  await B.page.goto(`${base}/#/data`);
+  const csv = 'Name;Place;Serial;Price;Warranty\nSamsung 990 Pro 2TB;Office / Desk;S6Z2NJ0W;"1 899,00";2029-06-01\nTP-Link switch;Office / Rack;;349;\n';
+  await B.page.locator('input[type=file]').setInputFiles({ name: 'items.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+  await B.page.locator('.summary', { hasText: '2 new' }).waitFor();
+  await B.page.locator('.summary', { hasText: '1 new place' }).waitFor(); // Office/Desk exist; only Office/Rack is new
+  await shot(B.page, 'phone-import');
+  await B.page.getByRole('button', { name: /Import 2 rows/ }).click();
+  await B.page.getByText('Imported: 2 new, 0 updated.').waitFor();
+  await B.page.goto(`${base}/#/`);
+  await searchFor(B.page, 'in office', 3);
+  await synced(B.page);
+
+  step('A: insurance export (CSV + PDF)');
+  await synced(A.page);
+  await A.page.goto(`${base}/#/data`);
+  await A.page.locator('.summary', { hasText: /\d+ items/ }).waitFor();
+  const dl = A.page.waitForEvent('download');
+  await A.page.getByRole('button', { name: 'Download CSV' }).click();
+  const csvOut = await (await dl).path().then((p) => import('node:fs').then((fs) => fs.readFileSync(p, 'utf8')));
+  if (!csvOut.includes('Samsung 990 Pro 2TB') || !csvOut.includes('Office / Desk')) throw new Error(`export CSV missing rows:\n${csvOut}`);
+  await A.page.getByRole('button', { name: 'Build PDF' }).click();
+  const invHref = await A.page.getByRole('link', { name: 'Open PDF' }).getAttribute('href');
+  const invHead = await A.page.evaluate(async (u) => new TextDecoder().decode((await (await fetch(u)).arrayBuffer()).slice(0, 5)), invHref);
+  if (invHead !== '%PDF-') throw new Error(`insurance PDF starts with ${invHead}`);
+  await shot(A.page, 'export');
 
   if (external.length) throw new Error(`requests left the server origin:\n${external.join('\n')}`);
   const real = errors.filter((e) => !/Failed to load resource|ERR_INTERNET_DISCONNECTED|Failed to fetch/.test(e));

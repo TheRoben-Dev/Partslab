@@ -31,6 +31,9 @@
   </div>
 {/if}
 
+<h3>Data</h3>
+<p><a href="#/data">Import from CSV, export for insurance (CSV + PDF)</a></p>
+
 <h3>Notifications</h3>
 <div class="card">
   {#if !notify.supported}

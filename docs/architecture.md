@@ -125,6 +125,19 @@ planned fix if it shows up.
   returned while offline add the stock back twice (the `returned_on` field converges, the
   deltas do not); a recount fixes it.
 
+## Moving, import, export (v1.0)
+
+* A place's contents follow its `parent_id`, so moving a bin with everything in it is one op.
+  The UI refuses moves into the place's own subtree. Two devices can still create a cycle
+  offline (A into B here, B into A there); every path/tree query is cycle-safe and shows such
+  places at the top level, where moving one fixes it.
+* CSV import runs in two steps in the worker: `planImport` (parse, map, validate, resolve
+  places/categories, find existing items by serial or by barcode for counted stock; writes
+  nothing) and `applyImport` (one transaction of ordinary ops). Rows without a serial/barcode
+  are always created, so re-importing such a sheet duplicates them; the preview shows it.
+* Insurance export: latest purchase per item, CSV with formula-injection defused, PDF built
+  on the device with pdf-lib (Helvetica/WinAnsi, so non-Latin text shows as `?`).
+
 ## Security
 
 * Server listens on loopback only; exposure is via Tailscale (`tailscale serve`), never the
