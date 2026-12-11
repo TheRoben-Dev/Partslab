@@ -26,7 +26,7 @@
   }
 </script>
 
-<button class="pill {view.cls}" title={view.title} onclick={click} aria-live="polite">
+<button class="pill {view.cls}" title={view.title} onclick={click} aria-live="polite" data-synced-at={sync.status?.lastSyncAt ?? 0}>
   <span class="dot"></span>{view.text}
 </button>
 

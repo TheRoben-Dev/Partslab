@@ -2,6 +2,7 @@
   import { db, data } from '../lib/client.svelte';
   import { go } from '../lib/router.svelte';
   import type { Item, Location } from '../worker/queries';
+  import { descendants, locationTree, optionLabel } from '../lib/tree';
 
   let { id }: { id: string | null } = $props();
 
@@ -15,24 +16,38 @@
   $effect(() => {
     void data.version;
     if (id) db.locationContents(id).then((r) => (here = r));
-    else db.listLocations().then((r) => (all = r));
+    db.listLocations().then((r) => (all = r));
   });
 
-  const tree = $derived.by(() => {
-    const kids = new Map<string | null, Location[]>();
-    for (const l of all) kids.set(l.parent_id, [...(kids.get(l.parent_id) ?? []), l]);
-    const ids = new Set(all.map((l) => l.id));
-    const out: { l: Location; depth: number }[] = [];
-    const walk = (p: string | null, depth: number) => {
-      for (const l of kids.get(p) ?? []) {
-        out.push({ l, depth });
-        if (depth < 16) walk(l.id, depth + 1);
-      }
-    };
-    walk(null, 0);
-    for (const l of all) if (l.parent_id && !ids.has(l.parent_id)) out.push({ l, depth: 0 }); // orphans: parent not synced yet
-    return out;
+  const tree = $derived(locationTree(all));
+  // Move targets: anything except this place and what's inside it.
+  const targets = $derived.by(() => {
+    if (!id) return [];
+    const inside = descendants(all, id);
+    return locationTree(all).filter(({ l }) => !inside.has(l.id));
   });
+  let moving = $state<'place' | 'contents' | null>(null);
+  let moveTo = $state('');
+  let moveMsg = $state('');
+
+  async function doMove(e: SubmitEvent) {
+    e.preventDefault();
+    if (!id || !moving) return;
+    try {
+      if (moving === 'place') {
+        await db.moveLocation(id, moveTo || null);
+        moveMsg = '';
+      } else {
+        if (!moveTo) return;
+        const n = await db.moveContents(id, moveTo);
+        moveMsg = `Moved ${n.items} item${n.items === 1 ? '' : 's'} and ${n.places} place${n.places === 1 ? '' : 's'}.`;
+      }
+      moving = null;
+      moveTo = '';
+    } catch (err) {
+      moveMsg = (err as Error).message;
+    }
+  }
 
   const kinds = ['site', 'room', 'furniture', 'shelf', 'bin', 'other'];
 
@@ -106,11 +121,25 @@
     <div class="row">
       <h1 class="grow">{here.location.name ?? 'Unnamed'} {#if here.location.code}<span class="chip mono">{here.location.code}</span>{/if}</h1>
       <a class="btn" href="#/labels?loc={id}">Label</a>
+      <button onclick={() => ((moving = moving === 'place' ? null : 'place'), (moveTo = here?.location?.parent_id ?? ''))}>Move</button>
       <button onclick={startEdit}>Edit</button>
       <a class="btn primary" href="#/new?loc={id}">Add item here</a>
     </div>
     {#if here.location.notes}<p class="muted">{here.location.notes}</p>{/if}
   {/if}
+
+  {#if moving}
+    <form class="card row move" onsubmit={doMove}>
+      <label for="moveto">{moving === 'place' ? `Move ${here.location.name ?? 'this place'} and everything in it into` : 'Move everything inside into'}</label>
+      <select id="moveto" bind:value={moveTo}>
+        <option value="">{moving === 'place' ? '(top level)' : '—'}</option>
+        {#each targets as { l, depth } (l.id)}<option value={l.id}>{optionLabel(l, depth)}</option>{/each}
+      </select>
+      <button class="primary" disabled={moving === 'contents' && !moveTo}>Move</button>
+      <button type="button" onclick={() => (moving = null)}>Cancel</button>
+    </form>
+  {/if}
+  {#if moveMsg}<p class="muted">{moveMsg}</p>{/if}
 
   {#if here.children.length}
     <h3>Inside</h3>
@@ -121,7 +150,9 @@
     </ul>
   {/if}
 
-  <h3>Items ({here.items.length})</h3>
+  <div class="row"><h3 class="grow">Items ({here.items.length})</h3>
+    {#if here.items.length || here.children.length}<button class="link" onclick={() => ((moving = 'contents'), (moveTo = ''))}>Empty into…</button>{/if}
+  </div>
   {#if here.items.length}
     <ul class="list">
       {#each here.items as it (it.id)}
@@ -147,4 +178,7 @@
   .count { font-variant-numeric: tabular-nums; }
   .kindsel { width: 8rem; flex: none; }
   .add input { flex: 1; }
+  .move { flex-wrap: wrap; gap: .5rem; padding: .6rem .75rem; }
+  .move select { flex: 1; min-width: 12rem; }
+  button.link { all: unset; cursor: pointer; color: var(--accent); font-size: .85rem; }
 </style>

@@ -5,6 +5,10 @@ import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
 import { WasmDb } from '../engine/db';
 import { computeAlerts } from '../engine/alerts';
 import { lend, returnLoan, type LendFields } from '../engine/loans';
+import { moveContents, moveLocation } from '../engine/moves';
+import { parseCsv } from '../engine/csv';
+import { applyImport, guessMapping, planImport, type Target } from '../engine/importer';
+import { inventoryCsv, inventoryRows } from '../engine/inventory';
 import { assignCodes, resolveScan } from '../engine/codes';
 import { newId } from '../engine/replica';
 import { getBlob, hasBlob, initBlobs, putBlob, sha256Hex } from './blobs';
@@ -181,6 +185,32 @@ function labelEntries(locationIds: string[], itemIds: string[]) {
   return out;
 }
 
+type ImportOpts = { hasHeader: boolean; defaultCurrency: string };
+
+/** Parse + plan without writing. `mapping` null = guess from the header row. */
+function importPreview(text: string, mapping: Target[] | null, opts: ImportOpts) {
+  const rows = parseCsv(text);
+  if (!rows.length) throw new Error('the file has no rows');
+  const width = Math.max(...rows.map((r) => r.length));
+  const headers = opts.hasHeader ? rows[0] : Array.from({ length: width }, (_, i) => `Column ${i + 1}`);
+  const map = mapping ?? (opts.hasHeader ? guessMapping(headers) : headers.map((_, i) => (i === 0 ? 'name' : '') as Target));
+  const plan = planImport(replica, rows, map, opts);
+  return {
+    headers,
+    mapping: map,
+    sample: (opts.hasHeader ? rows.slice(1) : rows).slice(0, 8),
+    counts: plan.counts,
+    newLocations: plan.newLocations,
+    newCategories: plan.newCategories,
+    skipped: plan.rows.filter((r) => r.action === 'skip').slice(0, 50).map((r) => ({ line: r.line, reason: r.reason ?? '' })),
+  };
+}
+
+function importApply(text: string, mapping: Target[], opts: ImportOpts) {
+  const plan = planImport(replica, parseCsv(text), mapping, opts);
+  return mutate(() => applyImport(replica, plan));
+}
+
 async function pair(serverUrl: string, code: string, deviceName: string) {
   const url = new URL(serverUrl).origin;
   const res = await fetch(`${url}/api/v1/pair`, {
@@ -233,6 +263,12 @@ const api = {
   labelEntries,
   alerts: () => computeAlerts(replica.db),
   itemRecords: (itemId: string) => q.itemRecords(replica.db, itemId),
+  importPreview,
+  importApply,
+  inventory: (locationId: string | null) => inventoryRows(replica.db, locationId),
+  inventoryCsv: (locationId: string | null) => inventoryCsv(inventoryRows(replica.db, locationId)),
+  moveLocation: (id: string, parentId: string | null) => mutate(() => moveLocation(replica, id, parentId)),
+  moveContents: (from: string, to: string) => mutate(() => moveContents(replica, from, to)),
   lend: (itemId: string, fields: LendFields) => mutate(() => lend(replica, itemId, fields)),
   returnLoan: (loanId: string) => mutate(() => returnLoan(replica, loanId)),
   newId: () => newId(),
