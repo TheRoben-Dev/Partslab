@@ -17,8 +17,8 @@ _Last updated: 2026-12-11. This section is kept current with every PR._
 | 2b. PWA: barcode/QR scanning, label PDFs (A4 sheets), photos + attachments | ✅ done (PR #3) |
 | 3. Tauri desktop app (Windows/macOS/Linux, Steam Deck / ROG Ally) | planned |
 | 4a. v1.0: purchases + warranty, RMA cases, loans with due dates + reminders, low-stock alerts, Alerts screen, local notifications, `is:` search filters | ✅ done (PR #4) |
-| 4b. v1.0: move a whole bin, CSV import, insurance export (CSV + PDF) | 🔄 in review (PR #5) |
-| 4c. v1.0: REST API with OpenAPI docs, multi-user with roles | planned (PR #6) |
+| 4b. v1.0: move a whole bin, CSV import, insurance export (CSV + PDF) | ✅ done (PR #5) |
+| 4c. v1.0: REST API with OpenAPI docs, multi-user with roles | 🔄 in progress (PR #6) |
 
 **MVP complete (all 6 MVP features).** Roben chose v1.0 features before the Tauri desktop app;
 v1.0 is being built in three PRs (4a, 4b, 4c above).
@@ -39,7 +39,7 @@ date, reminder time; lending counted stock takes it off the shelf as a qty delta
 puts it back), an Alerts screen with a header badge (overdue/due loans, reminders, warranties
 ending within 30 days, low stock, open RMAs), optional browser notifications, and search
 filters `is:low`, `is:lent`, `is:rma`, `is:warranty`, `is:expired`.
-v1.0 PR #5: move a place with everything in it (one op, cycle-safe) or empty a bin into another;
+v1.0 PR #5 (merged): move a place with everything in it (one op, cycle-safe) or empty a bin into another;
 CSV import (comma/semicolon/tab, Excel encodings, header auto-mapping, preview before writing,
 places like `Garage / Shelf 2 / Bin A3` created as needed, re-import updates by serial);
 insurance export as CSV or a PDF with photos, purchase details and totals per currency, for
