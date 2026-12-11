@@ -18,10 +18,10 @@ _Last updated: 2026-12-11. This section is kept current with every PR._
 | 3. Tauri desktop app (Windows/macOS/Linux, Steam Deck / ROG Ally) | planned |
 | 4a. v1.0: purchases + warranty, RMA cases, loans with due dates + reminders, low-stock alerts, Alerts screen, local notifications, `is:` search filters | ✅ done (PR #4) |
 | 4b. v1.0: move a whole bin, CSV import, insurance export (CSV + PDF) | ✅ done (PR #5) |
-| 4c. v1.0: REST API with OpenAPI docs, multi-user with roles | 🔄 in review (PR #6) |
+| 4c. v1.0: REST API with OpenAPI docs, multi-user with roles | ✅ done (PR #6) |
 
 **MVP complete (all 6 MVP features).** Roben chose v1.0 features before the Tauri desktop app;
-v1.0 is built in three PRs (4a, 4b, 4c above); with PR #6 merged, every v1.0 feature is in.
+**v1.0 complete** (PRs #4, #5, #6, merged 2026-12-11).
 **Next:** the Tauri desktop app (phase 3), unless Roben picks something else.
 
 **Working now:** `partslabd` (QR pairing, push/pull sync, content-addressed blobs, nightly
@@ -45,7 +45,7 @@ CSV import (comma/semicolon/tab, Excel encodings, header auto-mapping, preview b
 places like `Garage / Shelf 2 / Bin A3` created as needed, re-import updates by serial);
 insurance export as CSV or a PDF with photos, purchase details and totals per currency, for
 everything or one place, generated on the device.
-v1.0 PR #6: multi-user with roles (owner / editor / viewer; owners manage people, devices,
+v1.0 PR #6 (merged): multi-user with roles (owner / editor / viewer; owners manage people, devices,
 pairing QR codes and API tokens from the app or `partslab-admin`; viewers' apps are read only
 and the server enforces it), and a REST API over every entity (CRUD, search, stock adjust) whose
 writes sync to all devices like app edits, with an OpenAPI 3.1 spec generated from the schema
