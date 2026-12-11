@@ -38,14 +38,115 @@ enum Cmd {
         /// Public HTTPS URL of this server, e.g. https://partslab.tailnet-name.ts.net
         #[arg(long, env = "PARTSLAB_PUBLIC_URL")]
         url: String,
-        #[arg(long, default_value = "owner")]
-        user: String,
+        /// User the new device belongs to (name or id). Default: the first owner, created on first use.
+        #[arg(long)]
+        user: Option<String>,
+    },
+    /// Manage users (household members) and their roles.
+    User {
+        #[command(subcommand)]
+        cmd: UserCmd,
+    },
+    /// List or revoke paired devices and API tokens.
+    Device {
+        #[command(subcommand)]
+        cmd: DeviceCmd,
+    },
+    /// API tokens for scripts and integrations (REST API, see /api/docs).
+    Token {
+        #[command(subcommand)]
+        cmd: TokenCmd,
     },
     /// Run a backup now.
     Backup {
         #[arg(long, env = "PARTSLAB_BACKUP_DIR")]
         out: PathBuf,
     },
+}
+
+#[derive(Subcommand)]
+enum UserCmd {
+    /// List users.
+    List,
+    /// Add a user. Roles: owner (everything, incl. users), editor (change data), viewer (read only).
+    Add {
+        name: String,
+        #[arg(long, default_value = "editor")]
+        role: String,
+    },
+    /// Change a user's role, name, or disable/enable them (disabling cuts off all their devices).
+    Set {
+        /// Name or id.
+        user: String,
+        #[arg(long)]
+        role: Option<String>,
+        #[arg(long)]
+        rename: Option<String>,
+        #[arg(long, conflicts_with = "enable")]
+        disable: bool,
+        #[arg(long)]
+        enable: bool,
+    },
+}
+
+#[derive(Subcommand)]
+enum DeviceCmd {
+    /// List devices and tokens.
+    List,
+    /// Revoke a device or token by id (it gets 401 on its next request).
+    Revoke { id: String },
+}
+
+#[derive(Subcommand)]
+enum TokenCmd {
+    /// Create an API token (printed once).
+    Create {
+        /// Label, e.g. "Home Assistant".
+        #[arg(long, default_value = "API token")]
+        name: String,
+        /// User the token acts as (name or id). Default: the first owner.
+        #[arg(long)]
+        user: Option<String>,
+    },
+}
+
+fn resolve_user(conn: &Connection, user: Option<&str>) -> Result<auth::User> {
+    match user {
+        None => {
+            let id = auth::ensure_owner(conn, "owner")?;
+            Ok(auth::get_user(conn, &id)?.expect("owner exists"))
+        }
+        Some(u) => {
+            // First run: the first named user becomes the owner.
+            if auth::list_users(conn)?.is_empty() {
+                auth::ensure_owner(conn, u)?;
+            }
+            auth::find_user(conn, u)?.ok_or_else(|| {
+                let names: Vec<String> =
+                    auth::list_users(conn).unwrap_or_default().into_iter().map(|u| u.name).collect();
+                anyhow::anyhow!("no user named {u:?} (users: {})", names.join(", "))
+            })
+        }
+    }
+}
+
+fn admin(r: std::result::Result<auth::User, auth::AdminError>) -> Result<auth::User> {
+    r.map_err(|e| anyhow::anyhow!(e.message()))
+}
+
+fn ago(ms: Option<i64>) -> String {
+    match ms {
+        None => "never".into(),
+        Some(t) => {
+            let s = (auth::now_ms() - t) / 1000;
+            match s {
+                ..60 => "just now".into(),
+                60..3600 => format!("{}m ago", s / 60),
+                3600..86400 => format!("{}h ago", s / 3600),
+                _ => format!("{}d ago", s / 86400),
+            }
+        }
+    }
 }
 
 fn open_db(data_dir: &PathBuf) -> Result<Connection> {
@@ -66,13 +167,81 @@ async fn main() -> Result<()> {
     match cli.cmd {
         Cmd::Pair { url, user } => {
             let conn = open_db(&cli.data_dir)?;
-            let uid = auth::ensure_owner(&conn, &user)?;
-            let code = auth::create_pairing_code(&conn, &uid)?;
+            let u = resolve_user(&conn, user.as_deref())?;
+            anyhow::ensure!(!u.disabled, "user {} is disabled", u.name);
+            let code = auth::create_pairing_code(&conn, &u.id)?;
+            println!("Pairing a device for {} ({})", u.name, u.role);
             let link = format!("{}/#/pair?code={}", url.trim_end_matches('/'), code);
             let qr = qrcode::QrCode::new(link.as_bytes()).map_err(|e| anyhow::anyhow!("qr: {e:?}"))?;
             let art = qr.render::<qrcode::render::unicode::Dense1x2>().quiet_zone(true).build();
             println!(
                 "{art}\nScan with the phone camera, or open:\n  {link}\nCode: {code} (valid 10 minutes, single use)"
+            );
+        }
+        Cmd::User { cmd } => {
+            let conn = open_db(&cli.data_dir)?;
+            match cmd {
+                UserCmd::List => {
+                    for u in auth::list_users(&conn)? {
+                        println!(
+                            "{:<36}  {:<20}  {:<7}{}",
+                            u.id,
+                            u.name,
+                            u.role,
+                            if u.disabled { "  (disabled)" } else { "" }
+                        );
+                    }
+                }
+                UserCmd::Add { name, role } => {
+                    let u = admin(auth::create_user(&conn, &name, &role)?)?;
+                    println!(
+                        "added {} ({}) {}\npair a device: partslab-pair --user {:?}",
+                        u.name, u.role, u.id, u.name
+                    );
+                }
+                UserCmd::Set { user, role, rename, disable, enable } => {
+                    let u = resolve_user(&conn, Some(&user))?;
+                    let disabled = if disable {
+                        Some(true)
+                    } else if enable {
+                        Some(false)
+                    } else {
+                        None
+                    };
+                    let u = admin(auth::update_user(&conn, &u.id, rename.as_deref(), role.as_deref(), disabled)?)?;
+                    println!("{} is now {}{}", u.name, u.role, if u.disabled { ", disabled" } else { "" });
+                }
+            }
+        }
+        Cmd::Device { cmd } => {
+            let conn = open_db(&cli.data_dir)?;
+            match cmd {
+                DeviceCmd::List => {
+                    for d in auth::list_devices(&conn)? {
+                        println!(
+                            "{:<36}  {:<24}  {:<16}  seen {}{}",
+                            d.id,
+                            d.name,
+                            d.user_name,
+                            ago(d.last_seen_at),
+                            if d.revoked { "  (revoked)" } else { "" }
+                        );
+                    }
+                }
+                DeviceCmd::Revoke { id } => {
+                    anyhow::ensure!(auth::revoke_device(&conn, &id)?, "no device {id}");
+                    println!("revoked {id}");
+                }
+            }
+        }
+        Cmd::Token { cmd: TokenCmd::Create { name, user } } => {
+            let conn = open_db(&cli.data_dir)?;
+            let u = resolve_user(&conn, user.as_deref())?;
+            anyhow::ensure!(!u.disabled, "user {} is disabled", u.name);
+            let t = auth::create_api_token(&conn, &u.id, &name)?;
+            println!(
+                "Token for {} ({}), shown once:\n\n  {}\n\nUse it as `Authorization: Bearer <token>`. API docs: https://<your-server>/api/docs\nRevoke: partslabd device revoke {}",
+                u.name, u.role, t.token, t.device_id
             );
         }
         Cmd::Backup { out } => {

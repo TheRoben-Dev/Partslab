@@ -2,6 +2,7 @@
 
 pub mod auth;
 pub mod backup;
+pub mod rest;
 
 use axum::{
     Json, Router,
@@ -43,10 +44,10 @@ impl From<partslab_core::CoreError> for ApiError {
     }
 }
 
-type ApiResult<T> = Result<T, ApiError>;
+pub(crate) type ApiResult<T> = Result<T, ApiError>;
 
 /// Run blocking SQLite work off the async runtime.
-async fn blocking<T: Send + 'static>(
+pub(crate) async fn blocking<T: Send + 'static>(
     state: &Shared,
     f: impl FnOnce(&mut ServerCore) -> ApiResult<T> + Send + 'static,
 ) -> ApiResult<T> {
@@ -66,6 +67,7 @@ pub fn router(state: Shared, web_dir: Option<PathBuf>) -> Router {
         .route("/api/v1/sync/push", post(push))
         .route("/api/v1/sync/pull", get(pull))
         .route("/api/v1/blobs/{sha256}", put(put_blob).get(get_blob))
+        .merge(rest::routes())
         .layer(DefaultBodyLimit::max(MAX_BLOB_BYTES))
         .layer(tower_http::trace::TraceLayer::new_for_http())
         .with_state(state);

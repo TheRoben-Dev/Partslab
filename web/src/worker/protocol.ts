@@ -10,6 +10,9 @@ export interface SyncStatus {
   lastSyncAt: number | null;
   lastError: string | null;
   persistent: boolean;
+  /** Server account of this device (null until the first sync after pairing). */
+  userName: string | null;
+  role: 'owner' | 'editor' | 'viewer' | null;
   /** Open alerts that need attention (high + medium severity). */
   alerts: number;
 }

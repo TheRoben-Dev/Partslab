@@ -124,6 +124,13 @@ jobs:
           curl -fsSI http://127.0.0.1:8787/sw.js | grep -qi 'javascript'
           systemd-analyze security partslabd --no-pager | tail -1
           sudo partslab-pair --url https://ci.example.ts.net | tail -1
+          sudo partslab-admin user add Kim --role viewer
+          sudo partslab-pair --url https://ci.example.ts.net --user Kim | grep -q 'for Kim (viewer)'
+          TOKEN=$(sudo partslab-admin token create --name ci | sed -n 's/^  \([0-9a-f]\{64\}\)$/\1/p')
+          curl -fsS -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8787/api/v1/me | grep -q '"role":"owner"'
+          curl -fsS -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' -d '{"name":"CI item"}' http://127.0.0.1:8787/api/v1/items | grep -q 'CI item'
+          curl -fsS http://127.0.0.1:8787/api/v1/openapi.json | grep -q '"openapi":"3.1.0"'
+          curl -fsS http://127.0.0.1:8787/api/docs | grep -q 'Partslab API'
           sudo systemctl restart partslabd && sleep 1 && systemctl is-active partslabd
           sudo find /var/lib/private/partslab -user root | (! grep .)   # no root-owned files
       - name: Service logs
@@ -165,6 +172,7 @@ jobs:
           curl -fsS http://127.0.0.1:8787/healthz | grep -q ok
           curl -fsS http://127.0.0.1:8787/ | grep -q '<div id="app">'
           docker exec pl partslabd pair --url https://ci.example.ts.net | tail -1
+          docker exec pl partslabd user add Kim --role viewer
           docker logs pl
       - name: Save image
         run: docker save partslab/partslabd:ci | gzip > partslabd-${{ matrix.arch }}.tar.gz

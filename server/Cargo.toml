@@ -41,6 +41,7 @@ extended-description = "Self-hosted sync server for the Partslab offline-first i
 assets = [
   ["target/release/partslabd", "usr/bin/", "755"],
   ["../packaging/deb/partslab-pair", "usr/bin/", "755"],
+  ["../packaging/deb/partslab-admin", "usr/bin/", "755"],
   ["../web/dist/**/*", "usr/share/partslab/web/", "644"],
   ["../README.md", "usr/share/doc/partslab-server/README.md", "644"],
   ["../packaging/deb/partslab.default", "etc/default/partslab", "644"],

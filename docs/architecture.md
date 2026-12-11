@@ -138,6 +138,24 @@ planned fix if it shows up.
 * Insurance export: latest purchase per item, CSV with formula-injection defused, PDF built
   on the device with pdf-lib (Helvetica/WinAnsi, so non-Latin text shows as `?`).
 
+## Users, roles and the REST API (v1.0)
+
+* Roles live on the server (`users.role`): **owner** (everything, incl. people/devices/tokens),
+  **editor** (change data), **viewer** (read only). Every device and API token belongs to a
+  user; disabling the user or revoking the device cuts it off on its next request. The server
+  enforces roles (push and REST writes return 403 for viewers); the app also learns its role
+  from `/api/v1/me` each sync and refuses local edits, so a viewer never queues ops that can
+  never sync. The last active owner cannot be demoted or disabled.
+* All users share one inventory (a household). Per-place permissions are not modelled.
+* REST reads use the server's materialized tables. REST writes are converted into ordinary ops
+  for the token's device (own HLC node, `prev` from `field_clock`) and pushed through
+  `ServerCore::push`, so they get the same validation, conflict detection and audit trail
+  (`ops.user_id`), and reach every device on its next pull. Fields are validated before any op
+  is written, so a bad request never leaves half an item.
+* The OpenAPI 3.1 document is generated from the schema registry (`rest::openapi()`), and a test
+  checks every route is in it and every `$ref` resolves. `/api/docs` is a small self-contained
+  page (no CDN) that renders it.
+
 ## Security
 
 * Server listens on loopback only; exposure is via Tailscale (`tailscale serve`), never the
