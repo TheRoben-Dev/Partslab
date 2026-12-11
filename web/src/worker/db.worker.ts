@@ -57,6 +57,8 @@ function status(): SyncStatus {
     lastSyncAt: Number(getState(db, 'last_sync_at')) || null,
     lastError: getState(db, 'last_error') || null,
     persistent,
+    userName: getState(db, 'user_name') || null,
+    role: (getState(db, 'role') || null) as SyncStatus['role'],
     alerts: computeAlerts(db).filter((a) => a.severity !== 'low').length,
   };
 }
@@ -76,6 +78,7 @@ async function sync(): Promise<SyncStatus> {
   syncing = true;
   emit({ event: 'status', status: status() });
   try {
+    await refreshAccount(url, token);
     // Blobs first: an attachment op must never reach other devices before its bytes.
     await uploadBlobs(url, token);
     const stats = await syncOnce(replica, new HttpTransport(url, token));
@@ -87,7 +90,9 @@ async function sync(): Promise<SyncStatus> {
     const msg =
       e instanceof HttpError && e.status === 401
         ? 'This device was unpaired or revoked. Pair it again.'
-        : `Sync failed: ${(e as Error).message}`;
+        : e instanceof HttpError && e.status === 403
+          ? 'Your account is read-only (viewer), so changes made on this device cannot be synced.'
+          : `Sync failed: ${(e as Error).message}`;
     setState(db, 'last_error', msg);
   } finally {
     syncing = false;
@@ -98,6 +103,31 @@ async function sync(): Promise<SyncStatus> {
 }
 
 const auth = (token: string) => ({ authorization: `Bearer ${token}` });
+
+/** Who this device is on the server (name + role); roles can change, so refresh every sync. */
+async function refreshAccount(url: string, token: string) {
+  const res = await fetch(`${url}/api/v1/me`, { headers: auth(token) }).catch(() => null);
+  if (!res?.ok) return;
+  const me = (await res.json()) as { user_name: string; role: string };
+  setState(replica.db, 'user_name', me.user_name);
+  setState(replica.db, 'role', me.role);
+}
+
+/** Owner tools (users, devices, pairing codes, tokens) call the server directly: they need it online. */
+async function serverApi(method: 'GET' | 'POST' | 'PATCH', path: string, body?: unknown): Promise<unknown> {
+  const url = getState(replica.db, 'server_url');
+  const token = getState(replica.db, 'token');
+  if (!url || !token) throw new Error('not paired');
+  if (!/^\/api\/v1\/(users|devices|pairing-codes|tokens|me)(\/|$)/.test(path)) throw new Error('not an account endpoint');
+  const res = await fetch(`${url}${path}`, {
+    method,
+    headers: { ...auth(token), ...(body !== undefined ? { 'content-type': 'application/json' } : {}) },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  const out = res.status === 204 ? null : await res.json().catch(() => null);
+  if (!res.ok) throw new Error((out as { error?: string } | null)?.error ?? `server said ${res.status}`);
+  return out;
+}
 
 async function uploadBlobs(url: string, token: string) {
   const db = replica.db;
@@ -222,11 +252,14 @@ async function pair(serverUrl: string, code: string, deviceName: string) {
   if (!res.ok) throw new Error(body.error ?? `pairing failed (${res.status})`);
   setState(replica.db, 'server_url', url);
   setState(replica.db, 'token', body.token);
+  setState(replica.db, 'role', '');
+  setState(replica.db, 'user_name', '');
   setState(replica.db, 'last_error', '');
   return sync();
 }
 
 function mutate<T>(fn: () => T): T {
+  if (getState(replica.db, 'role') === 'viewer') throw new Error('Your account is read-only (viewer). Ask an owner for editor access.');
   const out = fn();
   changed();
   return out;
@@ -263,6 +296,7 @@ const api = {
   labelEntries,
   alerts: () => computeAlerts(replica.db),
   itemRecords: (itemId: string) => q.itemRecords(replica.db, itemId),
+  serverApi,
   importPreview,
   importApply,
   inventory: (locationId: string | null) => inventoryRows(replica.db, locationId),

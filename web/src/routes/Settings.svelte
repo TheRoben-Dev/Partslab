@@ -2,6 +2,7 @@
   import { db, sync } from '../lib/client.svelte';
   import { timeAgo } from '../lib/format';
   import { notify } from '../lib/notify.svelte';
+  import People from '../lib/People.svelte';
 
   const s = $derived(sync.status);
   let persisted = $state<boolean | null>(null);
@@ -15,6 +16,7 @@
   <div class="card">
     <dl>
       <dt>Status</dt><dd>{!s.paired ? 'Not paired' : s.syncing ? 'Syncing…' : s.lastError ? 'Error' : s.online ? 'Online' : 'Offline'}</dd>
+      {#if s.userName}<dt>Account</dt><dd>{s.userName} · {s.role}{s.role === 'viewer' ? ' (read only)' : ''}</dd>{/if}
       <dt>Server</dt><dd class="mono">{s.serverUrl ?? '—'}</dd>
       <dt>Last sync</dt><dd>{timeAgo(s.lastSyncAt)}</dd>
       <dt>Pending changes</dt><dd>{s.pending}</dd>
@@ -30,6 +32,8 @@
     </div>
   </div>
 {/if}
+
+{#if s?.role === 'owner' && s.online}<People />{/if}
 
 <h3>Data</h3>
 <p><a href="#/data">Import from CSV, export for insurance (CSV + PDF)</a></p>

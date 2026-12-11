@@ -62,6 +62,7 @@
   <header>
     <a class="brand mono" href="#/">parts<span>lab</span></a>
     <span class="spacer"></span>
+    {#if sync.status?.role === 'viewer'}<span class="chip" title="Your account can look but not change things">read only</span>{/if}
     {#if (sync.status?.alerts ?? 0) > 0}
       <a class="chip accent" href="#/alerts">{sync.status?.alerts} alert{sync.status?.alerts === 1 ? '' : 's'}</a>
     {/if}
@@ -72,7 +73,7 @@
   </header>
 
   <nav>
-    {#each nav as n (n.href)}
+    {#each nav.filter((n) => !(sync.status?.role === 'viewer' && n.href === '#/new')) as n (n.href)}
       <a href={n.href} class:active={n.match(route.path)} class:primary={n.primary} class:desktop={n.desktop}>
         <span class="ico" aria-hidden="true">{n.icon}</span><span class="lbl">{n.label}</span>
         {#if n.href === '#/alerts' && (sync.status?.alerts ?? 0) > 0}<span class="badge">{sync.status?.alerts}</span>{/if}

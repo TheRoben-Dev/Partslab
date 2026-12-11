@@ -121,3 +121,198 @@ pub fn redeem_pairing_code(
     )?;
     Ok(Some(PairResponse { device_id, user_id, token }))
 }
+
+// ---- users, devices, API tokens (multi-user with roles) ----
+
+pub const ROLES: &[&str] = &["owner", "editor", "viewer"];
+
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq)]
+pub struct User {
+    pub id: String,
+    pub name: String,
+    pub role: String,
+    pub disabled: bool,
+    pub created_at: i64,
+}
+
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq)]
+pub struct DeviceInfo {
+    pub id: String,
+    pub user_id: String,
+    pub user_name: String,
+    pub name: String,
+    pub created_at: i64,
+    pub last_seen_at: Option<i64>,
+    pub revoked: bool,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum AdminError {
+    BadRole,
+    BadName,
+    NotFound,
+    NameTaken,
+    LastOwner,
+}
+
+impl AdminError {
+    pub fn message(&self) -> &'static str {
+        match self {
+            AdminError::BadRole => "role must be owner, editor or viewer",
+            AdminError::BadName => "name must be 1 to 100 characters",
+            AdminError::NotFound => "no such user or device",
+            AdminError::NameTaken => "a user with that name exists",
+            AdminError::LastOwner => "there must always be at least one active owner",
+        }
+    }
+}
+
+fn user_row(r: &rusqlite::Row) -> rusqlite::Result<User> {
+    Ok(User {
+        id: r.get(0)?,
+        name: r.get(1)?,
+        role: r.get(2)?,
+        disabled: r.get::<_, i64>(3)? != 0,
+        created_at: r.get(4)?,
+    })
+}
+
+pub fn list_users(conn: &Connection) -> Result<Vec<User>, CoreError> {
+    let mut st = conn.prepare("SELECT id, name, role, disabled, created_at FROM users ORDER BY created_at, name")?;
+    let rows = st.query_map([], user_row)?.collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(rows)
+}
+
+pub fn get_user(conn: &Connection, id: &str) -> Result<Option<User>, CoreError> {
+    Ok(conn
+        .query_row("SELECT id, name, role, disabled, created_at FROM users WHERE id = ?1", [id], user_row)
+        .optional()?)
+}
+
+/// Case-insensitive lookup by name or exact id (what the CLI accepts).
+pub fn find_user(conn: &Connection, name_or_id: &str) -> Result<Option<User>, CoreError> {
+    Ok(conn
+        .query_row(
+            "SELECT id, name, role, disabled, created_at FROM users WHERE id = ?1 OR lower(name) = lower(?1)
+             ORDER BY id = ?1 DESC LIMIT 1",
+            [name_or_id],
+            user_row,
+        )
+        .optional()?)
+}
+
+pub fn create_user(conn: &Connection, name: &str, role: &str) -> Result<Result<User, AdminError>, CoreError> {
+    let name = name.trim();
+    if name.is_empty() || name.chars().count() > 100 {
+        return Ok(Err(AdminError::BadName));
+    }
+    if !ROLES.contains(&role) {
+        return Ok(Err(AdminError::BadRole));
+    }
+    if find_user(conn, name)?.is_some() {
+        return Ok(Err(AdminError::NameTaken));
+    }
+    let id = new_id();
+    conn.execute(
+        "INSERT INTO users(id, name, role, created_at) VALUES (?1, ?2, ?3, ?4)",
+        params![id, name, role, now_ms()],
+    )?;
+    Ok(Ok(get_user(conn, &id)?.expect("just inserted")))
+}
+
+fn active_owners(conn: &Connection) -> Result<i64, CoreError> {
+    Ok(conn.query_row("SELECT count(*) FROM users WHERE role = 'owner' AND disabled = 0", [], |r| r.get(0))?)
+}
+
+/// Change name, role and/or disabled. Refuses to leave the server without an active owner.
+pub fn update_user(
+    conn: &Connection,
+    id: &str,
+    name: Option<&str>,
+    role: Option<&str>,
+    disabled: Option<bool>,
+) -> Result<Result<User, AdminError>, CoreError> {
+    let Some(u) = get_user(conn, id)? else { return Ok(Err(AdminError::NotFound)) };
+    if let Some(r) = role
+        && !ROLES.contains(&r)
+    {
+        return Ok(Err(AdminError::BadRole));
+    }
+    let new_role = role.unwrap_or(&u.role);
+    let new_disabled = disabled.unwrap_or(u.disabled);
+    let loses_owner = u.role == "owner" && !u.disabled && (new_role != "owner" || new_disabled);
+    if loses_owner && active_owners(conn)? <= 1 {
+        return Ok(Err(AdminError::LastOwner));
+    }
+    let new_name = match name.map(str::trim) {
+        Some(n) if n.is_empty() || n.chars().count() > 100 => return Ok(Err(AdminError::BadName)),
+        Some(n) => {
+            if find_user(conn, n)?.is_some_and(|o| o.id != u.id) {
+                return Ok(Err(AdminError::NameTaken));
+            }
+            n.to_string()
+        }
+        None => u.name.clone(),
+    };
+    conn.execute(
+        "UPDATE users SET name = ?2, role = ?3, disabled = ?4 WHERE id = ?1",
+        params![id, new_name, new_role, new_disabled as i64],
+    )?;
+    Ok(Ok(get_user(conn, id)?.expect("exists")))
+}
+
+pub fn list_devices(conn: &Connection) -> Result<Vec<DeviceInfo>, CoreError> {
+    let mut st = conn.prepare(
+        "SELECT d.id, d.user_id, u.name, d.name, d.created_at, d.last_seen_at, d.revoked
+           FROM devices d JOIN users u ON u.id = d.user_id ORDER BY d.revoked, d.created_at",
+    )?;
+    let rows = st
+        .query_map([], |r| {
+            Ok(DeviceInfo {
+                id: r.get(0)?,
+                user_id: r.get(1)?,
+                user_name: r.get(2)?,
+                name: r.get(3)?,
+                created_at: r.get(4)?,
+                last_seen_at: r.get(5)?,
+                revoked: r.get::<_, i64>(6)? != 0,
+            })
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(rows)
+}
+
+pub fn revoke_device(conn: &Connection, id: &str) -> Result<bool, CoreError> {
+    Ok(conn.execute("UPDATE devices SET revoked = 1 WHERE id = ?1", [id])? > 0)
+}
+
+/// A token for scripts and integrations (the REST API): a device without an app. Shown once.
+pub fn create_api_token(conn: &Connection, user_id: &str, name: &str) -> Result<PairResponse, CoreError> {
+    let token = hex(&random_bytes::<32>());
+    let device_id = new_id();
+    conn.execute(
+        "INSERT INTO devices(id, user_id, name, token_sha256, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+        params![device_id, user_id, name, sha256_hex(token.as_bytes()), now_ms()],
+    )?;
+    Ok(PairResponse { device_id, user_id: user_id.into(), token })
+}
+
+/// Who a token belongs to, for `/api/v1/me`.
+pub fn whoami(conn: &Connection, device_id: &str) -> Result<serde_json::Value, CoreError> {
+    Ok(conn.query_row(
+        "SELECT d.id, d.name, u.id, u.name, u.role FROM devices d JOIN users u ON u.id = d.user_id WHERE d.id = ?1",
+        [device_id],
+        |r| {
+            Ok(serde_json::json!({
+                "device_id": r.get::<_, String>(0)?, "device_name": r.get::<_, String>(1)?,
+                "user_id": r.get::<_, String>(2)?, "user_name": r.get::<_, String>(3)?, "role": r.get::<_, String>(4)?,
+            }))
+        },
+    )?)
+}
+
+impl Device {
+    pub fn is_owner(&self) -> bool {
+        self.role == "owner"
+    }
+}

@@ -2,7 +2,8 @@
 // Usage: node e2e/smoke.mjs <path-to-partslabd> [--screens <dir>]
 // Covers: pairing, OPFS persistence, category presets, item create with specs, spec search,
 // two-device sync, offline edits with concurrent qty deltas, reconnect, purchases/warranty,
-// stock loans and returns, alerts, is: search filters, moving a place, CSV import, insurance export.
+// stock loans and returns, alerts, is: search filters, moving a place, CSV import, insurance export,
+// users/roles (viewer → editor), REST API + OpenAPI.
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -42,7 +43,7 @@ try {
   });
   const external = [];
 
-  async function device(name, viewport) {
+  async function device(name, viewport, code = pairCode()) {
     const ctx = await browser.newContext({ viewport, colorScheme: 'dark' });
     const page = await ctx.newPage();
     page.on('console', (m) => m.type() === 'error' && errors.push(`[${name}] ${m.text()}`));
@@ -52,7 +53,7 @@ try {
       const u = new URL(r.url());
       if (!['blob:', 'data:'].includes(u.protocol) && u.origin !== base) external.push(`[${name}] ${r.url()}`);
     });
-    await page.goto(`${base}/#/pair?code=${pairCode()}`);
+    await page.goto(`${base}/#/pair?code=${code}`);
     await page.getByRole('button', { name: 'Pair' }).click();
     await page.waitForFunction(() => location.hash === '#/' || location.hash.startsWith('#/?'));
     await page.locator('.pill.ok').waitFor({ timeout: 15_000 });
@@ -272,6 +273,50 @@ try {
   const invHead = await A.page.evaluate(async (u) => new TextDecoder().decode((await (await fetch(u)).arrayBuffer()).slice(0, 5)), invHref);
   if (invHead !== '%PDF-') throw new Error(`insurance PDF starts with ${invHead}`);
   await shot(A.page, 'export');
+
+  step('A (owner): add Kim as a viewer and show a pairing QR for her');
+  await A.page.goto(`${base}/#/settings`);
+  await A.page.getByLabel("New person's name").fill('Kim');
+  await A.page.getByLabel("New person's role").selectOption('viewer');
+  await A.page.getByRole('button', { name: 'Add person' }).click();
+  await A.page.locator('tr', { hasText: 'Kim' }).getByRole('button', { name: 'Pair a device' }).click();
+  const kimCode = (await A.page.locator('.pairing .code').textContent()).trim();
+  await shot(A.page, 'people');
+
+  step("C (Kim's tablet) pairs, sees everything, but is read only");
+  const C = await device('C', { width: 820, height: 1180 }, kimCode);
+  await C.page.locator('header .chip', { hasText: 'read only' }).waitFor({ timeout: 15_000 });
+  if (await C.page.locator('nav a[href="#/new"]').count()) throw new Error('viewer should not see Add');
+  await searchFor(C.page, 'samsung', 1);
+
+  step('A promotes Kim to editor; C can add after its next sync');
+  await A.page.locator('tr', { hasText: 'Kim' }).getByLabel('Role of Kim').selectOption('editor');
+  for (let i = 0; ; i++) {
+    const users = execFileSync(bin, ['--data-dir', data, 'user', 'list'], { env: { ...process.env, RUST_LOG: 'warn' } }).toString();
+    if (/Kim\s+editor/.test(users)) break;
+    if (i > 50) throw new Error(`Kim was not promoted:\n${users}`);
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  await synced(C.page);
+  await C.page.locator('header .chip', { hasText: 'read only' }).waitFor({ state: 'detached', timeout: 10_000 });
+  await C.page.locator('nav a[href="#/new"]').waitFor();
+
+  step('REST API: token from the CLI, take one screw via /adjust → apps show 18');
+  const tokOut = execFileSync(bin, ['--data-dir', data, 'token', 'create', '--name', 'e2e'], { env: { ...process.env, RUST_LOG: 'warn' } }).toString();
+  const apiToken = /^\s+([0-9a-f]{64})$/m.exec(tokOut)[1];
+  const H = { authorization: `Bearer ${apiToken}`, 'content-type': 'application/json' };
+  const found = await (await fetch(`${base}/api/v1/items?q=standoff`, { headers: H })).json();
+  if (found.total !== 1) throw new Error(`API search: ${JSON.stringify(found)}`);
+  const screwId = found.data[0].id;
+  const adj = await (await fetch(`${base}/api/v1/items/${screwId}/adjust`, { method: 'POST', headers: H, body: '{"delta":-1}' })).json();
+  if (adj.qty !== 18) throw new Error(`API adjust: ${JSON.stringify(adj)}`);
+  await A.page.goto(screwsUrl);
+  await synced(A.page);
+  await A.page.locator('.qty', { hasText: /^18$/ }).waitFor({ timeout: 10_000 });
+  for (const path of ['/api/docs', '/api/v1/openapi.json']) {
+    const r = await fetch(`${base}${path}`);
+    if (!r.ok) throw new Error(`${path}: ${r.status}`);
+  }
 
   if (external.length) throw new Error(`requests left the server origin:\n${external.join('\n')}`);
   const real = errors.filter((e) => !/Failed to load resource|ERR_INTERNET_DISCONNECTED|Failed to fetch/.test(e));

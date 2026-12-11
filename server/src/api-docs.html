@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Partslab API</title>
+<style>
+  :root { color-scheme: dark; --bg:#0b0e13; --s:#131820; --b:#252e3b; --t:#e6ebf2; --m:#8b96a8; --a:#4cc2ff; --mono: ui-monospace, Menlo, Consolas, monospace; }
+  body { margin: 0; background: var(--bg); color: var(--t); font: 15px/1.5 system-ui, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
+  h1 { margin: 0 0 .25rem; } h2 { margin: 2rem 0 .5rem; text-transform: capitalize; font-size: 1.1rem; color: var(--m); }
+  code, pre { font-family: var(--mono); font-size: .85em; }
+  pre { background: var(--s); border: 1px solid var(--b); border-radius: 8px; padding: .75rem; overflow: auto; }
+  details { background: var(--s); border: 1px solid var(--b); border-radius: 8px; margin: .35rem 0; }
+  summary { cursor: pointer; padding: .55rem .75rem; display: flex; gap: .75rem; align-items: baseline; }
+  .verb { font: 700 .75rem var(--mono); width: 4.2rem; text-transform: uppercase; }
+  .get { color: #3ddc97 } .post { color: var(--a) } .patch { color: #ffb84c } .delete { color: #ff6b6b } .put { color: #c792ea }
+  .path { font-family: var(--mono); } .sum { color: var(--m); margin-left: auto; text-align: right; }
+  .body { padding: 0 .9rem .8rem; } table { border-collapse: collapse; font-size: .85rem; } td { padding: .15rem .6rem .15rem 0; vertical-align: top; }
+  a { color: var(--a); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Partslab API</h1>
+  <p id="desc"></p>
+  <pre>curl -H "Authorization: Bearer $TOKEN" "$PARTSLAB/api/v1/items?q=ddr4&amp;limit=5"
+curl -H "Authorization: Bearer $TOKEN" -X POST "$PARTSLAB/api/v1/items/$ID/adjust" -H 'content-type: application/json' -d '{"delta":-1}'</pre>
+  <p>Machine-readable spec: <a href="/api/v1/openapi.json">/api/v1/openapi.json</a> (OpenAPI 3.1, import it into any client generator or Postman/Bruno).</p>
+  <div id="ops"></div>
+</main>
+<script>
+  // Tiny self-contained renderer: no CDN, works on an offline LAN.
+  const el = (t, a = {}, ...kids) => { const e = document.createElement(t); Object.assign(e, a); e.append(...kids); return e; };
+  const ref = (spec, s) => (s && s.$ref ? spec.components.schemas[s.$ref.split('/').pop()] : s) || {};
+  const typeOf = (s) => (s.$ref ? s.$ref.split('/').pop() : Array.isArray(s.type) ? s.type.join(' | ') : s.type || (s.enum ? s.enum.join(' | ') : 'any'));
+  fetch('/api/v1/openapi.json').then((r) => r.json()).then((spec) => {
+    document.getElementById('desc').textContent = spec.info.description;
+    const groups = {};
+    for (const [path, item] of Object.entries(spec.paths))
+      for (const [verb, op] of Object.entries(item)) {
+        if (verb === 'parameters') continue;
+        (groups[op.tags?.[0] ?? 'other'] ??= []).push({ path, verb, op, params: [...(item.parameters ?? []), ...(op.parameters ?? [])] });
+      }
+    const root = document.getElementById('ops');
+    for (const [tag, ops] of Object.entries(groups)) {
+      root.append(el('h2', { textContent: tag }));
+      for (const { path, verb, op, params } of ops) {
+        const body = el('div', { className: 'body' });
+        if (op.description) body.append(el('p', { textContent: op.description }));
+        if (params.length) {
+          const t = el('table');
+          for (const p of params) t.append(el('tr', {}, el('td', {}, el('code', { textContent: p.name })), el('td', { textContent: `${p.in} · ${typeOf(p.schema || {})}` }), el('td', { textContent: p.description ?? '' })));
+          body.append(el('h4', { textContent: 'Parameters' }), t);
+        }
+        const rb = op.requestBody?.content?.['application/json']?.schema;
+        if (rb) {
+          const s = ref(spec, rb);
+          const t = el('table');
+          for (const [k, v] of Object.entries(s.properties ?? {})) if (!v.readOnly) t.append(el('tr', {}, el('td', {}, el('code', { textContent: k })), el('td', { textContent: typeOf(v) }), el('td', { textContent: v.description ?? '' })));
+          body.append(el('h4', { textContent: `Body${rb.$ref ? ` (${rb.$ref.split('/').pop()})` : ''}` }), t);
+        }
+        body.append(el('p', { textContent: `Responses: ${Object.keys(op.responses ?? {}).join(', ')}` }));
+        root.append(el('details', {}, el('summary', {}, el('span', { className: `verb ${verb}`, textContent: verb }), el('span', { className: 'path', textContent: path }), el('span', { className: 'sum', textContent: op.summary ?? '' })), body));
+      }
+    }
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+#!/bin/sh
+# Run any partslabd admin command (user, device, token, pair, backup) as the service's
+# dynamic user, so the database never gains root-owned files.
+# Examples: sudo partslab-admin user add Kim --role viewer
+#           sudo partslab-admin token create --name "Home Assistant"
+set -eu
+[ $# -gt 0 ] || { echo "usage: sudo partslab-admin <user|device|token|pair|backup> ..." >&2; exit 2; }
+exec systemd-run --quiet --pipe --wait --collect \
+  -p DynamicUser=yes -p User=partslabd -p StateDirectory=partslab \
+  -E PARTSLAB_DATA_DIR=/var/lib/partslab -E RUST_LOG=warn -E RUST_BACKTRACE=0 \
+  /usr/bin/partslabd "$@"
