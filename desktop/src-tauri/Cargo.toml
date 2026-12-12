@@ -1,0 +1,36 @@
+[package]
+name = "partslab-desktop"
+description = "Partslab desktop app"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+rust-version = "1.85"
+
+# Standalone: needs WebKitGTK/WebView2 to build, so it stays out of the server workspace.
+[workspace]
+
+[lib]
+name = "partslab_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[features]
+# Test-only: drives the real UI with a script and reports back (desktop/e2e). Never in releases.
+selftest = []
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-single-instance = "2"
+tauri-plugin-window-state = "2"
+tauri-plugin-opener = "2"
+serde_json = "1"
+sha2 = "0.11"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

@@ -12,6 +12,7 @@ import { inventoryCsv, inventoryRows } from '../engine/inventory';
 import { assignCodes, resolveScan } from '../engine/codes';
 import { newId } from '../engine/replica';
 import { getBlob, hasBlob, initBlobs, putBlob, sha256Hex } from './blobs';
+import { desktopBase, loadDbFile, saveDbFile } from './desktopStore';
 import { getState, Replica, setState } from '../engine/replica';
 import { search } from '../engine/search';
 import { HttpError, HttpTransport, syncOnce } from '../engine/sync';
@@ -20,6 +21,11 @@ import * as q from './queries';
 
 let replica: Replica;
 let persistent = false;
+let storage = 'temporary (in memory). Data is lost on reload';
+// Desktop: total_changes() at the last save, to write the file only when something changed.
+let savedChanges = -1;
+let wasmDb: WasmDb;
+let sqlite: Awaited<ReturnType<typeof sqlite3InitModule>>;
 let syncing = false;
 let online = true;
 let debounce: ReturnType<typeof setTimeout> | undefined;
@@ -28,18 +34,33 @@ const emit = (e: WorkerEvent) => postMessage(e);
 
 async function init() {
   const sqlite3 = await sqlite3InitModule();
+  sqlite = sqlite3;
   let db: WasmDb;
-  try {
+  if (desktopBase) {
+    const raw = new sqlite3.oo1.DB(':memory:');
+    const bytes = await loadDbFile();
+    if (bytes?.length) {
+      const p = sqlite3.wasm.allocFromTypedArray(bytes);
+      // FREEONCLOSE | RESIZEABLE: SQLite owns the buffer and can grow it.
+      raw.checkRc(sqlite3.capi.sqlite3_deserialize(raw.pointer!, 'main', p, bytes.length, bytes.length, 1 | 2));
+    }
+    db = new WasmDb(raw);
+    persistent = true;
+    storage = 'SQLite file in the app data folder';
+  } else try {
     // SAH pool VFS: fast, persistent, needs no COOP/COEP headers. One tab at a time.
     const pool = await sqlite3.installOpfsSAHPoolVfs({ name: 'partslab' });
     db = new WasmDb(new pool.OpfsSAHPoolDb('/partslab.db'));
     persistent = true;
+    storage = 'SQLite on OPFS';
   } catch (e) {
     console.warn('OPFS unavailable, using a temporary in-memory database', e);
     db = new WasmDb(new sqlite3.oo1.DB(':memory:'));
   }
+  wasmDb = db;
   replica = Replica.open(db);
   await initBlobs();
+  await persist();
   setInterval(() => void sync(), 60_000);
   void sync();
 }
@@ -57,10 +78,27 @@ function status(): SyncStatus {
     lastSyncAt: Number(getState(db, 'last_sync_at')) || null,
     lastError: getState(db, 'last_error') || null,
     persistent,
+    storage,
     userName: getState(db, 'user_name') || null,
     role: (getState(db, 'role') || null) as SyncStatus['role'],
     alerts: computeAlerts(db).filter((a) => a.severity !== 'low').length,
   };
+}
+
+/** Desktop: write the database file if anything changed since the last save. Saves run one at
+ * a time, in order, each exporting the latest state, so an older snapshot never lands last. */
+let saving: Promise<void> = Promise.resolve();
+function persist(): Promise<void> {
+  if (!desktopBase) return Promise.resolve();
+  saving = saving.catch(() => undefined).then(saveIfChanged);
+  return saving;
+}
+async function saveIfChanged() {
+  const raw = wasmDb.raw;
+  const n = sqlite.capi.sqlite3_total_changes(raw.pointer);
+  if (n === savedChanges) return;
+  await saveDbFile(sqlite.capi.sqlite3_js_db_export(raw.pointer));
+  savedChanges = n;
 }
 
 function changed() {
@@ -97,6 +135,7 @@ async function sync(): Promise<SyncStatus> {
   } finally {
     syncing = false;
   }
+  await persist().catch((e) => setState(db, 'last_error', (e as Error).message));
   const s = status();
   emit({ event: 'status', status: s });
   return s;
@@ -317,7 +356,9 @@ onmessage = async ({ data }: MessageEvent<Request>) => {
     await ready;
     const fn = api[data.method as keyof Api] as (...a: unknown[]) => unknown;
     if (!fn) throw new Error(`unknown method ${data.method}`);
-    postMessage({ id: data.id, result: await fn(...data.args) });
+    const result = await fn(...data.args);
+    await persist(); // on disk before the UI hears "done"
+    postMessage({ id: data.id, result });
   } catch (e) {
     postMessage({ id: data.id, error: (e as Error).message ?? String(e) });
   }

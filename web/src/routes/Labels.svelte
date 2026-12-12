@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { db } from '../lib/client.svelte';
+  import { db, sync } from '../lib/client.svelte';
+  import { publicBase } from '../lib/platform';
   import { route } from '../lib/router.svelte';
   import { labelsPdf, PRESETS } from '../lib/labels';
   import type { Location } from '../worker/queries';
@@ -41,7 +42,7 @@
         Object.keys(selItem).filter((k) => selItem[k]),
       );
       const bytes = await labelsPdf(
-        entries.map((e) => ({ ...e, url: `${location.origin}/#/l/${encodeURIComponent(e.code)}` })),
+        entries.map((e) => ({ ...e, url: `${publicBase(sync.status?.serverUrl)}/#/l/${encodeURIComponent(e.code)}` })),
         { preset: p, skip, offsetX: offX, offsetY: offY },
       );
       if (pdfUrl) URL.revokeObjectURL(pdfUrl);

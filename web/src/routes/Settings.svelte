@@ -22,7 +22,7 @@
       <dt>Pending changes</dt><dd>{s.pending}</dd>
       <dt>Open conflicts</dt><dd>{#if s.conflicts}<a href="#/conflicts">{s.conflicts} to review</a>{:else}0{/if}</dd>
       <dt>Device id</dt><dd class="mono small">{s.deviceId}</dd>
-      <dt>Local storage</dt><dd>{s.persistent ? 'SQLite on OPFS' : 'temporary (in memory). Data is lost on reload'}{persisted === false ? ' · browser may evict it under pressure' : ''}</dd>
+      <dt>Local storage</dt><dd>{s.storage}{persisted === false ? ' · browser may evict it under pressure' : ''}</dd>
     </dl>
     {#if s.lastError}<p class="err">{s.lastError}</p>{/if}
     <div class="row">

@@ -156,6 +156,27 @@ planned fix if it shows up.
   checks every route is in it and every `$ref` resolves. `/api/docs` is a small self-contained
   page (no CDN) that renders it.
 
+## Desktop app (Tauri 2)
+
+* The desktop app runs the same Svelte UI and the same TS engine as the PWA (conformance-tested
+  against the Rust core), so phones and desktops cannot drift apart. The original plan was to
+  call the Rust core natively; reusing the worker keeps one UI code path and one engine per
+  platform family, and still gets the native wins below.
+* Storage: OPFS is not available in every desktop webview (WebKitGTK on Linux/SteamOS has
+  none), so on desktop the worker opens the database in memory from a plain file and writes it
+  back through the app's `partslab:` protocol after every change, **before** the change is
+  acknowledged to the UI (temp file + fsync + rename, so a crash leaves the old or new file,
+  never half of one). Photos are files under `blobs/`, hash-checked on write. Saves run strictly
+  one after another. At household scale (a few MB) a full write per edit costs milliseconds.
+* The app talks to `partslabd` cross-origin; the server allows any origin because auth is a
+  bearer token, never a cookie. One instance at a time (single-instance plugin). CSP limits
+  scripts to the app itself; the only native capability exposed is window state + opening links.
+* Tested end to end in CI: the real binary under Xvfb pairs with a real server by pasted link,
+  creates an item, syncs it (checked through the REST API), restarts and still has it.
+* Not yet: code signing (Windows/macOS will warn on first launch), auto-update, native
+  notifications/tray, camera scanning on Linux (WebKitGTK has no getUserMedia here; scanning a
+  photo of a label still works).
+
 ## Security
 
 * Server listens on loopback only; exposure is via Tailscale (`tailscale serve`), never the

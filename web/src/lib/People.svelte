@@ -4,6 +4,7 @@
   import QRCode from 'qrcode';
   import { db, sync } from './client.svelte';
   import { timeAgo } from './format';
+  import { publicBase } from './platform';
 
   type User = { id: string; name: string; role: string; disabled: boolean };
   type Device = { id: string; user_id: string; user_name: string; name: string; last_seen_at: number | null; revoked: boolean };
@@ -49,7 +50,7 @@
   async function pairFor(u: User) {
     await act(async () => {
       const r = (await db.serverApi('POST', '/api/v1/pairing-codes', { user_id: u.id })) as { code: string; expires_at: number };
-      const link = `${sync.status?.serverUrl ?? location.origin}/#/pair?code=${r.code}`;
+      const link = `${publicBase(sync.status?.serverUrl)}/#/pair?code=${r.code}`;
       const svg = await QRCode.toString(link, { type: 'svg', margin: 2, color: { dark: '#000', light: '#fff' } });
       pairing = { user: u.name, code: r.code, link, svg, expires: r.expires_at };
     });
