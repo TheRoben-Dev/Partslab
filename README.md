@@ -15,14 +15,14 @@ _Last updated: 2026-12-11. This section is kept current with every PR._
 | 1. Foundations: schema, sync engine + offline/conflict simulations, `partslabd` server, packaging, CI | ✅ done (PR #1) |
 | 2a. Svelte PWA: SQLite-wasm local store, TS merge engine (conformance-tested against Rust), pairing, sync indicator, items/locations/categories, spec search | ✅ done (PR #2) |
 | 2b. PWA: barcode/QR scanning, label PDFs (A4 sheets), photos + attachments | ✅ done (PR #3) |
-| 3. Tauri desktop app (Windows/macOS/Linux, Steam Deck / ROG Ally) | 🔄 in review (PR #7) |
+| 3. Tauri desktop app (Windows/macOS/Linux, Steam Deck / ROG Ally) | ✅ done (PR #7) |
 | 4a. v1.0: purchases + warranty, RMA cases, loans with due dates + reminders, low-stock alerts, Alerts screen, local notifications, `is:` search filters | ✅ done (PR #4) |
 | 4b. v1.0: move a whole bin, CSV import, insurance export (CSV + PDF) | ✅ done (PR #5) |
 | 4c. v1.0: REST API with OpenAPI docs, multi-user with roles | ✅ done (PR #6) |
 
 **MVP complete (all 6 MVP features).** Roben chose v1.0 features before the Tauri desktop app;
 **v1.0 complete** (PRs #4, #5, #6, merged 2026-12-11).
-**Now:** the Tauri desktop app (phase 3, Roben's pick 2026-12-12). PR #7 adds the app: same UI and
+**Desktop app done** (phase 3, PR #7 merged 2026-12-12): same UI and
 sync engine as the PWA, database + photos as plain files in the OS app data folder, installers
 built in CI for Linux (.deb, AppImage for Steam Deck / ROG Ally on SteamOS or Bazzite),
 Windows (.exe/.msi) and macOS (.dmg), unsigned for now.
