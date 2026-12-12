@@ -15,14 +15,17 @@ _Last updated: 2026-12-11. This section is kept current with every PR._
 | 1. Foundations: schema, sync engine + offline/conflict simulations, `partslabd` server, packaging, CI | ✅ done (PR #1) |
 | 2a. Svelte PWA: SQLite-wasm local store, TS merge engine (conformance-tested against Rust), pairing, sync indicator, items/locations/categories, spec search | ✅ done (PR #2) |
 | 2b. PWA: barcode/QR scanning, label PDFs (A4 sheets), photos + attachments | ✅ done (PR #3) |
-| 3. Tauri desktop app (Windows/macOS/Linux, Steam Deck / ROG Ally) | planned |
+| 3. Tauri desktop app (Windows/macOS/Linux, Steam Deck / ROG Ally) | 🔄 in review (PR #7) |
 | 4a. v1.0: purchases + warranty, RMA cases, loans with due dates + reminders, low-stock alerts, Alerts screen, local notifications, `is:` search filters | ✅ done (PR #4) |
 | 4b. v1.0: move a whole bin, CSV import, insurance export (CSV + PDF) | ✅ done (PR #5) |
 | 4c. v1.0: REST API with OpenAPI docs, multi-user with roles | ✅ done (PR #6) |
 
 **MVP complete (all 6 MVP features).** Roben chose v1.0 features before the Tauri desktop app;
 **v1.0 complete** (PRs #4, #5, #6, merged 2026-12-11).
-**Next:** the Tauri desktop app (phase 3), unless Roben picks something else.
+**Now:** the Tauri desktop app (phase 3, Roben's pick 2026-12-12). PR #7 adds the app: same UI and
+sync engine as the PWA, database + photos as plain files in the OS app data folder, installers
+built in CI for Linux (.deb, AppImage for Steam Deck / ROG Ally on SteamOS or Bazzite),
+Windows (.exe/.msi) and macOS (.dmg), unsigned for now.
 
 **Working now:** `partslabd` (QR pairing, push/pull sync, content-addressed blobs, nightly
 backup), `.deb` + Docker image for amd64/arm64 built and smoke-tested in CI. The
@@ -70,7 +73,7 @@ server          partslabd: axum + SQLite, pairing, push/pull, blobs, backups
 shared/types    generated: TS wire types + schema.json (from Rust)
 shared/fixtures generated: conformance fixtures (Rust → TS engine)
 web             Svelte 5 PWA: SQLite-wasm worker, TS merge engine, UI, e2e test
-desktop         Tauri 2 desktop app   (planned)
+desktop         Tauri 2 desktop app (shell + app protocol for files, e2e under Xvfb)
 packaging       systemd unit, /etc/default file, .deb metadata
 ```
 
@@ -145,6 +148,20 @@ docker compose up -d --build
 sudo tailscale serve --bg 8787
 docker compose exec partslab partslabd pair --url https://<host>.<tailnet>.ts.net
 ```
+
+### Desktop app
+
+Grab the installer for your OS from the latest CI run on `main` (Actions → CI → artifacts
+`partslab-desktop-*`): `.exe`/`.msi` on Windows, `.dmg` on macOS, `.AppImage` or `.deb` on
+Linux. On a Steam Deck / ROG Ally (SteamOS, Bazzite) use the AppImage in Desktop Mode; it can be
+added to Steam as a non-Steam game for Game Mode. The builds are not code-signed yet, so
+Windows SmartScreen and macOS Gatekeeper will ask you to confirm the first launch (macOS: right
+click → Open).
+
+Pair it by pasting the link from `sudo partslab-pair` (or Sync → People & devices on another
+device) into the pairing screen. The server must be reachable over HTTPS (`tailscale serve`).
+Data lives in the OS app data folder (`~/.local/share/dev.partslab.desktop`,
+`%APPDATA%\dev.partslab.desktop`, `~/Library/Application Support/dev.partslab.desktop`).
 
 ### Restore
 

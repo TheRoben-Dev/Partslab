@@ -7,7 +7,8 @@ export default defineConfig({
     svelte(),
     VitePWA({
       registerType: 'autoUpdate',
-      injectRegister: 'auto',
+      // Registered from main.ts, and only in the browser: the desktop app ships its files.
+      injectRegister: null,
       includeAssets: ['icon.svg', 'icon-192.png'],
       manifest: {
         name: 'Partslab',

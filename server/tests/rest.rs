@@ -225,3 +225,20 @@ async fn openapi_covers_every_route_and_docs_are_served() {
     let resp = app.clone().oneshot(Request::get("/api/docs").body(Body::empty()).unwrap()).await.unwrap();
     assert_eq!(resp.status(), StatusCode::OK);
 }
+
+#[tokio::test]
+async fn cors_preflight_for_the_desktop_app() {
+    let (app, _) = app();
+    let req = Request::builder()
+        .method("OPTIONS")
+        .uri("/api/v1/sync/pull")
+        .header("origin", "tauri://localhost")
+        .header("access-control-request-method", "GET")
+        .header("access-control-request-headers", "authorization")
+        .body(Body::empty())
+        .unwrap();
+    let resp = app.oneshot(req).await.unwrap();
+    assert!(resp.status().is_success());
+    assert_eq!(resp.headers()["access-control-allow-origin"], "*");
+    assert!(resp.headers()["access-control-allow-headers"].to_str().unwrap().contains("authorization"));
+}

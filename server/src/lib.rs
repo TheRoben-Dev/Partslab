@@ -69,6 +69,15 @@ pub fn router(state: Shared, web_dir: Option<PathBuf>) -> Router {
         .route("/api/v1/blobs/{sha256}", put(put_blob).get(get_blob))
         .merge(rest::routes())
         .layer(DefaultBodyLimit::max(MAX_BLOB_BYTES))
+        // The desktop app (and scripts in a browser) call from another origin. Auth is a bearer
+        // token, never a cookie, so allowing any origin exposes nothing a page could ride on.
+        .layer(
+            tower_http::cors::CorsLayer::new()
+                .allow_origin(tower_http::cors::Any)
+                .allow_methods(tower_http::cors::Any)
+                .allow_headers([axum::http::header::AUTHORIZATION, axum::http::header::CONTENT_TYPE])
+                .max_age(std::time::Duration::from_secs(3600)),
+        )
         .layer(tower_http::trace::TraceLayer::new_for_http())
         .with_state(state);
     match web_dir {
