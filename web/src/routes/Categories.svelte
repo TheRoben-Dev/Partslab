@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { db, data } from '../lib/client.svelte';
+  import { db, data, readOnly } from '../lib/client.svelte';
   import type { Category, SpecField } from '../worker/queries';
 
   let { id }: { id: string | null } = $props();
@@ -48,12 +48,15 @@
       { label: 'Form factor', type: 'enum', options: ['DIMM', 'SO-DIMM'] },
     ],
     Storage: [
+      { label: 'Drive type', type: 'enum', options: ['SSD', 'HDD'] },
       { label: 'Interface', type: 'enum', options: ['SATA', 'NVMe', 'USB', 'SAS'] },
       { label: 'Capacity', type: 'number', unit: 'GB' },
       { label: 'Form factor', type: 'enum', options: ['2.5"', '3.5"', 'M.2 2280', 'M.2 2242'] },
     ],
     PSU: [{ label: 'Wattage', type: 'number', unit: 'W' }, { label: 'Rating', type: 'enum', options: ['Bronze', 'Gold', 'Platinum', 'Titanium'] }],
   };
+
+  const unused = $derived(Object.keys(presets).filter((p) => !categories.some((c) => c.name?.toLowerCase() === p.toLowerCase())));
 
   async function applyPreset(p: string) {
     const catId = await db.create('category', { name: p });
@@ -77,6 +80,7 @@
         <li class="item muted">No categories yet.</li>
       {/each}
     </ul>
+    {#if !readOnly()}
     <form class="stack addcat" onsubmit={addCategory}>
       <div class="row">
         <input placeholder="New category, e.g. Cables" bind:value={name} />
@@ -84,8 +88,9 @@
         <button class="primary" disabled={!name.trim()}>Add</button>
       </div>
     </form>
-    {#if !categories.length}
-      <p class="muted">Or start from a preset: {#each Object.keys(presets) as p, i (p)}{i ? ' · ' : ''}<button class="link" onclick={() => applyPreset(p)}>{p}</button>{/each}</p>
+    {#if unused.length}
+      <p class="muted">Or start from a preset: {#each unused as p, i (p)}{i ? ' · ' : ''}<button class="link" onclick={() => applyPreset(p)}>{p}</button>{/each}</p>
+    {/if}
     {/if}
   </section>
 
@@ -102,19 +107,19 @@
             <span class="grow">{f.label} <span class="mono muted small">({f.key})</span></span>
             {#if f.options.length}<span class="muted small">{f.options.join(', ')}</span>{/if}
             <span class="chip accent">{f.type}{f.unit ? ` · ${f.unit}` : ''}</span>
-            <button class="icon" aria-label="Remove field" onclick={() => db.remove('spec_field', f.id)}>×</button>
+            {#if !readOnly()}<button class="icon" aria-label="Remove field" onclick={() => db.remove('spec_field', f.id)}>×</button>{/if}
           </li>
         {:else}
           <li class="item muted">No fields yet.</li>
         {/each}
       </ul>
-      <form class="grid addfield" onsubmit={addField}>
+      {#if !readOnly()}<form class="grid addfield" onsubmit={addField}>
         <div class="field"><label for="fl">Label</label><input id="fl" bind:value={nf.label} placeholder="Capacity" /></div>
         <div class="field"><label for="ft">Type</label><select id="ft" bind:value={nf.type}><option value="number">number</option><option value="enum">choice</option><option value="text">text</option><option value="bool">yes/no</option></select></div>
         {#if nf.type === 'number'}<div class="field"><label for="fu">Unit</label><input id="fu" bind:value={nf.unit} placeholder="GB" /></div>{/if}
         {#if nf.type === 'enum'}<div class="field"><label for="fo">Choices (comma separated)</label><input id="fo" bind:value={nf.options} placeholder="DDR4, DDR5" /></div>{/if}
         <div class="field" style="align-self:end"><button class="primary" disabled={!nf.label.trim()}>Add field</button></div>
-      </form>
+      </form>{/if}
     </section>
   {/if}
 </div>

@@ -1,6 +1,6 @@
 <script lang="ts">
   // Purchases (price, store, warranty, receipt), loans and RMA cases of one item.
-  import { db, data } from './client.svelte';
+  import { db, data, readOnly } from './client.svelte';
   import { addYears, money, parseMoney, today } from './format';
   import Attachments from './Attachments.svelte';
   import { daysBetween } from '../engine/alerts';
@@ -106,7 +106,7 @@
 <!-- Purchases -->
 <section class="sect" oninput={stop}>
   <div class="row"><h3>Purchase &amp; warranty</h3><span class="spacer"></span>
-    {#if !pf}<button type="button" onclick={() => (pf = newPurchase())}>Add purchase</button>{/if}
+    {#if !pf && !readOnly()}<button type="button" onclick={() => (pf = newPurchase())}>Add purchase</button>{/if}
   </div>
   {#each rec.purchases as p (p.id)}
     {@const w = warranty(p)}
@@ -119,8 +119,8 @@
         {#if w}<span class="chip {w.cls}">{w.text}</span>{/if}
         <span class="spacer"></span>
         <button type="button" class="link" onclick={() => (receiptFor = receiptFor === p.id ? null : p.id)}>Receipt</button>
-        <button type="button" class="link" onclick={() => (pf = editPurchase(p))}>Edit</button>
-        <button type="button" class="link danger" onclick={() => del('purchase', p.id, 'purchase')}>Delete</button>
+        {#if !readOnly()}<button type="button" class="link" onclick={() => (pf = editPurchase(p))}>Edit</button>
+        <button type="button" class="link danger" onclick={() => del('purchase', p.id, 'purchase')}>Delete</button>{/if}
       </div>
       {#if p.notes}<p class="muted small">{p.notes}</p>{/if}
       {#if receiptFor === p.id}<Attachments ownerType="purchase" ownerId={p.id} />{/if}
@@ -152,15 +152,15 @@
   <div class="row"><h3>Loans</h3>
     {#if openLoans.length}<span class="chip">{plural(openLoans.length, 'open loan')}</span>{/if}
     <span class="spacer"></span>
-    {#if !lf}<button type="button" disabled={stock && onHand <= 0} onclick={() => (lf = { borrower: '', qty: '1', due_on: '', remind_at: '', notes: '' })}>Lend</button>{/if}
+    {#if !lf && !readOnly()}<button type="button" disabled={stock && onHand <= 0} onclick={() => (lf = { borrower: '', qty: '1', due_on: '', remind_at: '', notes: '' })}>Lend</button>{/if}
   </div>
   {#each rec.loans.filter((l) => showReturned || !l.returned_on) as l (l.id)}
     <div class="card rec row wrap" class:returned={l.returned_on}>
       <span>{loanLine(l)}</span>
       {#if overdue(l)}<span class="chip warn">overdue</span>{/if}
       <span class="spacer"></span>
-      {#if !l.returned_on}<button type="button" onclick={() => db.returnLoan(l.id)}>Mark returned</button>{/if}
-      <button type="button" class="link danger" onclick={() => del('loan', l.id, 'loan record')}>Delete</button>
+      {#if !readOnly()}{#if !l.returned_on}<button type="button" onclick={() => db.returnLoan(l.id)}>Mark returned</button>{/if}
+      <button type="button" class="link danger" onclick={() => del('loan', l.id, 'loan record')}>Delete</button>{/if}
     </div>
   {/each}
   {#if rec.loans.length > openLoans.length}
@@ -181,7 +181,7 @@
 <!-- RMAs -->
 <section class="sect" oninput={stop}>
   <div class="row"><h3>RMA</h3><span class="spacer"></span>
-    {#if !rf}<button type="button" onclick={() => (rf = { vendor: '', rma_number: '', opened_on: today(), notes: '' })}>Open RMA</button>{/if}
+    {#if !rf && !readOnly()}<button type="button" onclick={() => (rf = { vendor: '', rma_number: '', opened_on: today(), notes: '' })}>Open RMA</button>{/if}
   </div>
   {#each rec.rmas as r (r.id)}
     <div class="card rec row wrap">
@@ -189,10 +189,10 @@
       {#if r.rma_number}<span class="mono">{r.rma_number}</span>{/if}
       <span class="muted">{r.opened_on ?? ''}{r.closed_on ? ` → ${r.closed_on}` : ''}</span>
       <span class="spacer"></span>
-      <select aria-label="RMA status" value={r.status ?? 'open'} onchange={(e) => setRmaStatus(r, e.currentTarget.value)}>
+      <select aria-label="RMA status" class="status" disabled={readOnly()} value={r.status ?? 'open'} onchange={(e) => setRmaStatus(r, e.currentTarget.value)}>
         {#each RMA_STATUS as s (s)}<option value={s}>{s}</option>{/each}
       </select>
-      <button type="button" class="link danger" onclick={() => del('rma', r.id, 'RMA case')}>Delete</button>
+      {#if !readOnly()}<button type="button" class="link danger" onclick={() => del('rma', r.id, 'RMA case')}>Delete</button>{/if}
       {#if r.notes}<p class="muted small full">{r.notes}</p>{/if}
     </div>
   {/each}
@@ -214,6 +214,7 @@
   .wrap { flex-wrap: wrap; }
   .returned { opacity: .6; }
   .full { grid-column: 1 / -1; }
+  .status { width: auto; }
   .cur { width: 4.5rem; text-transform: uppercase; }
   .quick { gap: .5rem; font-size: .8rem; }
   .small { font-size: .82rem; margin: .25rem 0 0; }

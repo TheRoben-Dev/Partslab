@@ -13,6 +13,17 @@ export function shortDevice(id: string | null): string {
   return id === 'server' ? 'server' : id.replaceAll('-', '').slice(-6);
 }
 
+const FIELD_LABEL: Record<string, string> = {
+  location_id: 'Place', category_id: 'Type', parent_id: 'Inside', qty: 'Quantity', low_stock_threshold: 'Low-stock alert',
+  label_code: 'Label code', price_cents: 'Price (cents)', order_ref: 'Order number', rma_number: 'RMA number',
+};
+
+/** "location_id" → "Place", "spec.capacity_gb" → "Capacity gb". */
+export function fieldLabel(field: string): string {
+  const s = FIELD_LABEL[field] ?? field.replace(/^spec\./, '').replaceAll('_', ' ');
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
 export function jsonText(v: string | null): string {
   if (v == null) return '∅';
   try {

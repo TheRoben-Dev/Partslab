@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { db, data, sync } from '../lib/client.svelte';
+  import { db, data, sync, readOnly } from '../lib/client.svelte';
   import { route, go } from '../lib/router.svelte';
   import type { SearchRow } from '../engine/search';
   import { specChips } from '../lib/format';
@@ -49,7 +49,7 @@
   <span>{rows.length}{rows.length === 200 ? '+' : ''} {q ? (rows.length === 1 ? 'result' : 'results') : 'recent items'}</span>
   <span class="mono">{ms.toFixed(0)} ms</span>
   <span class="spacer"></span>
-  <a href="#/new">New item <kbd>n</kbd></a>
+  {#if !readOnly()}<a href="#/new">New item <kbd>n</kbd></a>{/if}
 </div>
 
 {#if rows.length}
@@ -80,7 +80,7 @@
   <div class="empty stack">
     <p>Your inventory is empty on this device.</p>
     <div class="row" style="justify-content:center">
-      <a class="btn primary" href="#/new">Add an item</a>
+      {#if !readOnly()}<a class="btn primary" href="#/new">Add an item</a>{/if}
       {#if !sync.status?.paired}<a class="btn" href="#/pair">Pair with server</a>{/if}
     </div>
   </div>
@@ -99,6 +99,6 @@
   button.link { all: unset; color: var(--accent); cursor: pointer; }
   @media (max-width: 720px) {
     .chips { display: none; }
-    .search { position: sticky; top: 52px; z-index: 5; }
+    .search { position: sticky; top: calc(52px + env(safe-area-inset-top)); z-index: 5; }
   }
 </style>

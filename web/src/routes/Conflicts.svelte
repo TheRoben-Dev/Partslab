@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { db, data } from '../lib/client.svelte';
-  import { jsonText, shortDevice } from '../lib/format';
+  import { db, data, sync, readOnly } from '../lib/client.svelte';
+  import { fieldLabel, jsonText, shortDevice } from '../lib/format';
   import type { Conflict } from '../worker/queries';
 
   let rows = $state<Conflict[]>([]);
@@ -9,6 +9,7 @@
     db.listConflicts().then((r) => (rows = r));
   });
 
+  const device = (id: string | null) => (id && id === sync.status?.deviceId ? 'this device' : `device ${shortDevice(id)}`);
   const link = (c: Conflict) => (c.entity === 'item' ? `#/item/${c.entity_id}` : c.entity === 'location' ? `#/loc/${c.entity_id}` : null);
 </script>
 
@@ -20,14 +21,14 @@
     <div class="row">
       <div class="grow">
         {#if link(c)}<a href={link(c)}>{c.subject ?? c.entity}</a>{:else}{c.subject ?? c.entity}{/if}
-        <span class="chip mono">{c.field}</span>
+        <span class="chip">{fieldLabel(c.field)}</span>
       </div>
     </div>
     <div class="vals">
-      <div><span class="lbl">Current (device {shortDevice(c.winner_device)})</span><div class="val mono">{jsonText(c.winner_value)}</div></div>
-      <div><span class="lbl">Other (device {shortDevice(c.loser_device)})</span><div class="val mono">{jsonText(c.loser_value)}</div></div>
+      <div><span class="lbl">Current ({device(c.winner_device)})</span><div class="val" class:mono={c.winner_name == null}>{c.winner_name ?? jsonText(c.winner_value)}</div></div>
+      <div><span class="lbl">Other ({device(c.loser_device)})</span><div class="val" class:mono={c.loser_name == null}>{c.loser_name ?? jsonText(c.loser_value)}</div></div>
     </div>
-    <div class="row"><button class="primary" onclick={() => db.resolveConflict(c.id, false)}>Keep current</button><button onclick={() => db.resolveConflict(c.id, true)}>Use other</button></div>
+    {#if !readOnly()}<div class="row"><button class="primary" onclick={() => db.resolveConflict(c.id, false)}>Keep current</button><button onclick={() => db.resolveConflict(c.id, true)}>Use other</button></div>{/if}
   </div>
 {:else}
   <p class="empty">No conflicts. ✓</p>

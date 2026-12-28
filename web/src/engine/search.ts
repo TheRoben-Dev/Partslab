@@ -97,6 +97,28 @@ function ftsPhrase(term: string): string {
   return `"${term.replaceAll('"', '""')}"*`;
 }
 
+/** Drives are often filed as "Storage" with only an interface and a size, so "ssd" and "hdd" are
+ * also inferred from those: NVMe and M.2 are SSDs, SAS and 3.5" are hard drives. A 2.5" SATA or USB
+ * drive could be either, so it matches both. An explicit drive type, or the other word anywhere on
+ * the item, wins over the guess. */
+const DRIVE: Record<string, { other: string; guess: string }> = {
+  ssd: { other: 'hdd', guess: `(d.interface = 'nvme' OR d.form LIKE 'm.2%' OR d.form LIKE '2.5%')` },
+  hdd: { other: 'ssd', guess: `(d.interface = 'sas' OR d.form LIKE '3.5%' OR (d.form LIKE '2.5%' AND d.interface <> 'nvme'))` },
+};
+
+function driveGuess(term: string, bind: (v: unknown) => string): string {
+  const d = DRIVE[term];
+  if (!d) return '';
+  return ` OR (i.id IN (
+      SELECT d.item_id FROM (
+        SELECT item_id, lower(max(CASE WHEN key = 'interface' THEN text_value END)) AS interface,
+               COALESCE(lower(max(CASE WHEN key = 'form_factor' THEN text_value END)), '') AS form
+          FROM item_specs WHERE key IN ('interface', 'form_factor') GROUP BY item_id) d
+       WHERE d.interface IN ('sata', 'nvme', 'sas', 'usb') AND ${d.guess}
+         AND NOT EXISTS (SELECT 1 FROM item_specs t WHERE t.item_id = d.item_id AND t.key = 'drive_type'))
+    AND i.id NOT IN (SELECT item_id FROM items_fts WHERE items_fts MATCH ${bind(ftsPhrase(d.other))}))`;
+}
+
 export function search(db: Db, q: string, limit = 200): SearchRow[] {
   const p = parseQuery(q);
   const where: string[] = ['i.deleted = 0'];
@@ -112,7 +134,7 @@ export function search(db: Db, q: string, limit = 200): SearchRow[] {
     const fts = bind(ftsPhrase(term));
     const like = bind(`${term.replace(/[%_]/g, '')}%`);
     where.push(`(i.id IN (SELECT item_id FROM items_fts WHERE items_fts MATCH ${fts})
-      OR c.name LIKE ${like} OR pc.name LIKE ${like})`);
+      OR c.name LIKE ${like} OR pc.name LIKE ${like}${driveGuess(term, bind)})`);
   }
 
   if (p.numeric.length) {

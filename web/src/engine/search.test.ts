@@ -56,6 +56,23 @@ describe('search', () => {
     expect(names(search(r.db, 'in garage'))).toEqual(['Corsair Vengeance', 'Crucial MX500']);
   });
 
+  it('ssd / hdd are inferred for drives filed only by interface and size', async () => {
+    const { r } = await seeded();
+    const storage = r.create('category', { name: 'Storage' });
+    const garage = r.db.get<{ id: string }>("SELECT id FROM locations WHERE name = 'Garage'")!.id;
+    const drive = (name: string, iface: string, form: string, extra = {}) =>
+      r.create('item', { name, category_id: storage, location_id: garage, 'spec.interface': iface, 'spec.form_factor': form, ...extra });
+    drive('Samsung 870 EVO', 'SATA', '2.5"');
+    drive('Seagate Exos', 'SATA', '3.5"');
+    drive('WD Black SN850', 'NVMe', 'M.2 2280');
+    drive('Old laptop disk', 'SATA', '2.5"', { 'spec.drive_type': 'HDD' });
+    drive('Toshiba 2.5 HDD', 'SATA', '2.5"');
+    r.create('item', { name: 'SATA cable', location_id: garage, 'spec.connector': 'SATA' });
+    expect(names(search(r.db, 'SATA SSD in garage'))).toEqual(['Crucial MX500', 'Samsung 870 EVO']);
+    expect(names(search(r.db, 'nvme ssd in garage'))).toEqual(['WD Black SN850']);
+    expect(names(search(r.db, 'hdd in garage'))).toEqual(['Old laptop disk', 'Samsung 870 EVO', 'Seagate Exos', 'Toshiba 2.5 HDD']);
+  });
+
   it('converts units using spec_field definitions (TB vs GB)', async () => {
     const { r } = await seeded();
     expect(names(search(r.db, 'ssd >= 2TB'))).toEqual(['Samsung 980 Pro']);
@@ -107,7 +124,7 @@ describe('search', () => {
       }
     });
     db.execScript('ANALYZE');
-    const queries = ['DDR4 >= 16GB', 'fan in garage', 'part 1999', 'ssd >= 1TB', 'stick ddr5 in desk', ''];
+    const queries = ['DDR4 >= 16GB', 'fan in garage', 'part 1999', 'ssd >= 1TB', 'sata ssd in garage', 'stick ddr5 in desk', ''];
     for (const q of queries) {
       const times: number[] = [];
       for (let k = 0; k < 7; k++) {
