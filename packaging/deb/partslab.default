@@ -5,3 +5,10 @@ PARTSLAB_LISTEN=127.0.0.1:8787
 #PARTSLAB_PUBLIC_URL=https://myserver.tailnet-name.ts.net
 PARTSLAB_BACKUP_INTERVAL_HOURS=24
 RUST_LOG=info
+
+# Automatic updates (partslab-autoupdate.timer, daily around 04:00):
+#   yes = install new releases, check = only show them in the app, no = never look.
+PARTSLAB_AUTO_UPDATE=yes
+# Where releases come from. A mirror needs the same paths as GitHub Releases:
+# <url>/latest/download/SHA256SUMS and <url>/download/v<version>/<file>.
+#PARTSLAB_UPDATE_URL=https://github.com/TheRoben-Dev/Partslab/releases

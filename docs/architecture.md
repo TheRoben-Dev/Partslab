@@ -195,6 +195,22 @@ replaces the previous copy) and mirrors new blobs, every 24 h, tracked in the DB
 not skip or double runs. File names are stable so restic deduplicates. `partslabd backup --out`
 runs one on demand. Restore = stop service, copy `partslab.db` + `blobs/` back, start.
 
+## Server updates
+
+`partslabd` cannot replace itself: it runs as an unprivileged dynamic user with a read-only
+system. A separate root job does it (`partslab-update`, started by `partslab-autoupdate.timer`), and
+the server only reads the job's `status.json` to show it in the app (`GET /api/v1/server`).
+
+* Channel: GitHub Releases, or any HTTPS mirror with the same paths. Plain files, no API.
+  `latest/download/SHA256SUMS` names the newest package; only a higher version is installed.
+* Order: download and verify the new package, make sure the current one is on disk too, stop the
+  server, copy the database, install, wait until `/healthz` answers and stays up. On failure:
+  database copy back, then the old package. `/etc/default/partslab` is always kept.
+* A power cut leaves a `pending` marker. The next run (soon after boot) keeps whichever version is
+  running, since devices may have synced with it, and undoes the update only if nothing runs.
+* Checksums come from the same place as the packages, so they catch damage, not a compromised
+  GitHub account. Separate package signing would need a key kept outside GitHub.
+
 ## Known limits / decisions to revisit
 
 * **Edit vs. delete** is not flagged as a conflict: the tombstone wins, but the concurrent edit

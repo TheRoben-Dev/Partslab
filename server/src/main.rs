@@ -32,6 +32,9 @@ enum Cmd {
         backup_dir: String,
         #[arg(long, env = "PARTSLAB_BACKUP_INTERVAL_HOURS", default_value_t = 24)]
         backup_interval_hours: u64,
+        /// Result of the last update check, written by partslab-update.
+        #[arg(long, env = "PARTSLAB_UPDATE_STATUS", default_value = "/var/lib/partslab-update/status.json")]
+        update_status: PathBuf,
     },
     /// Print a one-time pairing QR code for a new device (valid 10 minutes).
     Pair {
@@ -249,10 +252,10 @@ async fn main() -> Result<()> {
             let stats = backup::run(&conn, &cli.data_dir, &out)?;
             println!("backup ok -> {} ({} new blobs)", out.display(), stats.blobs_copied);
         }
-        Cmd::Serve { listen, web_dir, backup_dir, backup_interval_hours } => {
+        Cmd::Serve { listen, web_dir, backup_dir, backup_interval_hours, update_status } => {
             let conn = open_db(&cli.data_dir)?;
             let core = ServerCore::open(conn, system_wall_clock())?;
-            let state = Arc::new(AppState { core: Mutex::new(core), data_dir: cli.data_dir.clone() });
+            let state = Arc::new(AppState { core: Mutex::new(core), data_dir: cli.data_dir.clone(), update_status });
             if !backup_dir.is_empty() {
                 spawn_backups(state.clone(), PathBuf::from(backup_dir), backup_interval_hours);
             }

@@ -1,0 +1,13 @@
+[Unit]
+Description=Daily check for Partslab server updates
+Documentation=file:///usr/share/doc/partslab-server/README.md
+
+[Timer]
+Unit=partslab-update.service
+OnCalendar=*-*-* 04:00
+# Also soon after boot, for machines that sleep at night and to finish an interrupted update.
+OnBootSec=5min
+RandomizedDelaySec=15min
+
+[Install]
+WantedBy=timers.target

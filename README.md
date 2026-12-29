@@ -8,7 +8,7 @@ your LAN / Tailscale. No cloud services.
 
 ## Status
 
-_Last updated: 2026-12-28. This section is kept current with every PR._
+_Last updated: 2026-12-29. This section is kept current with every PR._
 
 | Phase | State |
 |---|---|
@@ -20,6 +20,7 @@ _Last updated: 2026-12-28. This section is kept current with every PR._
 | 4b. v1.0: move a whole bin, CSV import, insurance export (CSV + PDF) | ✅ done (PR #5) |
 | 4c. v1.0: REST API with OpenAPI docs, multi-user with roles | ✅ done (PR #6) |
 | 5. Interface polish: phone layout + More tab, light theme, read-only views, readable conflicts, SSD/HDD search, compact insurance PDF | ✅ done (PR #8) |
+| 6. Automatic updates for the server `.deb` (daily, with rollback), releases from CI | ✅ done (PR #9) |
 
 **MVP complete (all 6 MVP features).** Roben chose v1.0 features before the Tauri desktop app;
 **v1.0 complete** (PRs #4, #5, #6, merged 2026-12-11).
@@ -61,6 +62,12 @@ types instead of ids; `SATA SSD in garage` also finds drives filed only by inter
 factor (a 2.5" SATA drive with no drive type matches both `ssd` and `hdd`; the Storage preset now
 has a Drive type field); insurance PDF rows without a photo take only the height of their text.
 
+Automatic updates (PR #9): the `.deb` install checks for a new release once a day, verifies its
+checksum, copies the database, installs, and puts the old version and database back if the new
+one does not start. Tested in CI on amd64 and arm64 with real packages, including a tampered one
+and one that corrupts the database. The Sync screen shows owners the server version and the last
+update result. Not covered: the Docker install and the desktop app (both updated by hand).
+
 **Decisions taken (defaults, open to change):** amd64 Ubuntu 24.04 host; single user with a
 multi-user-ready schema; PWA first; A4 sticker sheets + QR; PWA stores data in SQLite-wasm on
 OPFS; edit-vs-delete is not flagged as a conflict (delete wins, edit is kept for restore);
@@ -92,12 +99,12 @@ certificates enabled for your tailnet (admin console → DNS → HTTPS Certifica
 ### Option A: .deb (systemd, hardened)
 
 ```bash
-# 1. Get the package: download the `partslab-server-deb-amd64` (or -arm64) artifact from the
-#    latest green CI run on main (Actions tab), or build it yourself (needs https://rustup.rs):
+# 1. Get the package (arm64: replace amd64). To build it yourself instead (needs https://rustup.rs):
 #    sudo apt install -y build-essential && cargo install cargo-deb && cargo deb -p partslab-server
+cd /tmp && curl -fLO https://github.com/TheRoben-Dev/Partslab/releases/latest/download/partslab-server_amd64.deb
 
 # 2. Install: creates and starts partslabd.service on 127.0.0.1:8787
-sudo apt install ./partslab-server_*_amd64.deb
+sudo apt install ./partslab-server_amd64.deb
 systemctl status partslabd
 
 # 3. HTTPS on your tailnet (camera scanning needs a secure context)
@@ -111,6 +118,27 @@ sudo partslab-pair       # runs as the service's sandboxed user, prints the QR
 
 Scan the QR with the phone camera (or open the link on the desktop) to pair. Codes are single
 use and expire after 10 minutes; run `partslab-pair` again for each device.
+
+### Automatic updates
+
+On by default for the `.deb`. `partslab-autoupdate.timer` looks for a new release around 04:00
+and shortly after boot. If the new version does not come up, the previous one and its database
+are put back, and that version is not tried again by itself.
+
+```bash
+sudo partslab-update            # update now
+sudo partslab-update check      # only look
+partslab-update status          # result of the last check (also in the app: Sync → Server)
+journalctl -u partslab-update   # what it did
+```
+
+Settings in `/etc/default/partslab`: `PARTSLAB_AUTO_UPDATE=yes | check | no` (`check` only shows
+new versions in the app), and `PARTSLAB_UPDATE_URL` to use your own HTTPS mirror instead of
+GitHub Releases.
+
+What this means for trust: the server only downloads from GitHub and sends no inventory data, but
+packages are installed as root and are not signed separately. Whoever can publish a release in
+this repository can run code on your server, so keep two-factor login on for the GitHub account.
 
 ### People, roles and API tokens
 
@@ -156,6 +184,8 @@ sudo tailscale serve --bg 8787
 docker compose exec partslab partslabd pair --url https://<host>.<tailnet>.ts.net
 ```
 
+Docker installs do not update themselves: `git pull && docker compose up -d --build`.
+
 ### Desktop app
 
 Grab the installer for your OS from the latest CI run on `main` (Actions → CI → artifacts
@@ -179,6 +209,13 @@ sudo rm -f /var/lib/partslab/partslab.db-wal /var/lib/partslab/partslab.db-shm
 sudo cp -rn /var/lib/partslab-backup/blobs /var/lib/partslab/
 sudo systemctl start partslabd
 ```
+
+## Releasing
+
+Raise `version` in the root `Cargo.toml` in a PR. When it lands on `main` and the server's checks pass, CI
+publishes the release and servers pick it up within a day. Merges that leave the version alone
+release nothing. Never reuse or delete a released version: servers download it again to undo a
+failed update.
 
 ## Development
 

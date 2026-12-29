@@ -43,6 +43,7 @@ pub fn routes() -> Router<Shared> {
         .route("/api/docs", get(|| async { Html(include_str!("api-docs.html")) }))
         .route("/api/v1/openapi.json", get(|| async { Json(openapi()) }))
         .route("/api/v1/me", get(me))
+        .route("/api/v1/server", get(server_info))
         .route("/api/v1/users", get(list_users).post(create_user))
         .route("/api/v1/users/{id}", patch(update_user))
         .route("/api/v1/devices", get(list_devices))
@@ -463,6 +464,16 @@ async fn me(State(state): State<Shared>, headers: HeaderMap) -> ApiResult<Json<V
     blocking(&state, move |c| Ok(Json(auth::whoami(&c.conn, &dev.device_id)?))).await
 }
 
+/// Version, plus what `partslab-update` last reported (null when it never ran, e.g. in Docker).
+async fn server_info(State(state): State<Shared>, headers: HeaderMap) -> ApiResult<Json<Value>> {
+    authed(&state, &headers).await?;
+    let update: Value = match tokio::fs::read(&state.update_status).await {
+        Ok(b) => serde_json::from_slice(&b).unwrap_or(Value::Null),
+        Err(_) => Value::Null,
+    };
+    Ok(Json(json!({ "version": env!("CARGO_PKG_VERSION"), "update": update })))
+}
+
 async fn list_users(State(state): State<Shared>, headers: HeaderMap) -> ApiResult<Json<Value>> {
     let dev = authed(&state, &headers).await?;
     owner_only(&dev)?;
@@ -665,6 +676,9 @@ pub fn openapi() -> Value {
             "responses": { "200": { "description": "Updated item", "content": { "application/json": { "schema": item } } }, "4XX": err_ref } } },
         "/api/v1/me": { "get": { "tags": ["account"], "summary": "Who this token belongs to",
             "responses": { "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Me" } } } }, "4XX": err_ref } } },
+        "/api/v1/server": { "get": { "tags": ["account"], "summary": "Server version and the last update check",
+            "description": "`update` is null when automatic updates have not run (e.g. Docker).",
+            "responses": { "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Server" } } } }, "4XX": err_ref } } },
         "/api/v1/users": {
             "get": { "tags": ["account"], "summary": "List users", "description": owner,
                 "responses": { "200": { "description": "OK", "content": { "application/json": { "schema": { "type": "object", "properties": { "data": { "type": "array", "items": user } } } } } }, "4XX": err_ref } },
@@ -701,6 +715,11 @@ pub fn openapi() -> Value {
     schemas.insert("User".into(), json!({ "type": "object", "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "role": { "$ref": "#/components/schemas/Role" }, "disabled": { "type": "boolean" }, "created_at": { "type": "integer" } } }));
     schemas.insert("Device".into(), json!({ "type": "object", "properties": { "id": { "type": "string" }, "user_id": { "type": "string" }, "user_name": { "type": "string" }, "name": { "type": "string" }, "created_at": { "type": "integer" }, "last_seen_at": { "type": ["integer", "null"] }, "revoked": { "type": "boolean" } } }));
     schemas.insert("Me".into(), json!({ "type": "object", "properties": { "device_id": { "type": "string" }, "device_name": { "type": "string" }, "user_id": { "type": "string" }, "user_name": { "type": "string" }, "role": { "$ref": "#/components/schemas/Role" } } }));
+    schemas.insert("Server".into(), json!({ "type": "object", "properties": { "version": { "type": "string" }, "update": { "type": ["object", "null"], "properties": {
+        "checked_at": { "type": "integer" }, "mode": { "type": "string", "enum": ["yes", "check", "no"] },
+        "result": { "type": "string", "enum": ["current", "available", "updated", "rolled_back", "error"] },
+        "available": { "type": ["string", "null"] }, "message": { "type": "string" },
+        "last_update": { "type": ["object", "null"], "properties": { "from": { "type": "string" }, "to": { "type": "string" }, "at": { "type": "integer" } } } } } } }));
     schemas.insert("Error".into(), json!({ "type": "object", "properties": { "error": { "type": "string" } } }));
     json!({
         "openapi": "3.1.0",

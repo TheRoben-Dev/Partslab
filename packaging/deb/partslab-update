@@ -1,0 +1,225 @@
+#!/bin/bash
+# Update partslab-server from its release channel, and undo the update if it does not come up.
+#
+#   sudo partslab-update           update now if there is a newer release
+#   sudo partslab-update check     only look, change nothing
+#   sudo partslab-update status    result of the last check
+#
+# partslab-autoupdate.timer runs `partslab-update --auto` daily; PARTSLAB_AUTO_UPDATE in
+# /etc/default/partslab decides what that does (yes | check | no).
+#
+# An update downloads the package, checks it against the release's SHA256SUMS, stops the server,
+# copies the database, installs, and waits for the server to answer. If it does not, the previous
+# package and the copied database go back, and that version is not tried again automatically.
+#
+# This runs as root and installs what the channel serves, so the channel is trusted: HTTPS plus
+# whoever can publish releases there. It sends nothing except the download requests themselves.
+set -euo pipefail
+
+# Tests point these elsewhere; root's environment is the only one that can.
+CONF=${PARTSLAB_CONF:-/etc/default/partslab}
+DIR=${PARTSLAB_UPDATE_DIR:-/var/lib/partslab-update}
+DATA=${PARTSLAB_DB_DIR:-/var/lib/partslab}
+
+PKG=partslab-server
+UNIT=partslabd.service
+PARTSLAB_AUTO_UPDATE=yes
+PARTSLAB_UPDATE_URL=https://github.com/TheRoben-Dev/Partslab/releases
+PARTSLAB_LISTEN=127.0.0.1:8787
+# shellcheck disable=SC1090
+[ -r "$CONF" ] && . "$CONF"
+
+CMD=run AUTO=
+case "${1:-}" in
+  "") ;;
+  --auto) AUTO=1 ;;
+  check|status) CMD=$1 ;;
+  *) echo "usage: sudo partslab-update [check|status]" >&2; exit 2 ;;
+esac
+
+if [ "$CMD" = status ]; then
+  cat "$DIR/status.json" 2>/dev/null || echo "No update check has run yet."
+  exit 0
+fi
+[ "$(id -u)" = 0 ] || { echo "run it with sudo" >&2; exit 1; }
+if [ -n "$AUTO" ]; then
+  case "$PARTSLAB_AUTO_UPDATE" in
+    yes) ;;
+    check) CMD=check ;;
+    no) echo "automatic updates are off"; exit 0 ;;
+    *) echo "PARTSLAB_AUTO_UPDATE must be yes, check or no" >&2; exit 2 ;;
+  esac
+fi
+
+mkdir -p "$DIR/cache" "$DIR/rollback"
+chmod 755 "$DIR"
+chmod 700 "$DIR/cache" "$DIR/rollback"      # rollback/ holds a copy of the database
+exec 9>"$DIR/lock"
+if [ -n "$AUTO" ]; then WAIT=1; else WAIT=600; fi
+flock -w "$WAIT" 9 || { echo "another update is running"; exit 0; }
+
+BASE=${PARTSLAB_UPDATE_URL%/}
+PROTO='=https'
+case "$BASE" in
+  https://*) ;;
+  http://127.0.0.1[:/]*|http://localhost[:/]*) PROTO='=http,https' ;;
+  *) echo "PARTSLAB_UPDATE_URL must be https://" >&2; exit 2 ;;
+esac
+ARCH=$(dpkg --print-architecture)
+AVAILABLE=
+
+installed() { dpkg-query -W -f '${Version}' "$PKG"; }
+
+# status RESULT MESSAGE: what the app's Sync screen shows. Values are ours or already validated.
+status() {
+  local from='' to='' at='' last=null
+  if [ -r "$DIR/last-update" ]; then
+    read -r from to at <"$DIR/last-update"
+    last="{\"from\":\"$from\",\"to\":\"$to\",\"at\":$at}"
+  fi
+  printf '{"checked_at":%s000,"mode":"%s","result":"%s","available":%s,"message":"%s","last_update":%s}\n' \
+    "$(date +%s)" "$PARTSLAB_AUTO_UPDATE" "$1" "${AVAILABLE:+\"}${AVAILABLE:-null}${AVAILABLE:+\"}" "$2" "$last" \
+    >"$DIR/status.json.tmp"
+  chmod 644 "$DIR/status.json.tmp"
+  mv "$DIR/status.json.tmp" "$DIR/status.json"
+  echo "$2"
+}
+fail() { status error "$1" >&2; exit 1; }
+
+fetch() { curl -fsSL --proto "$PROTO" --proto-redir "$PROTO" --retry 3 --connect-timeout 20 --max-time 900 -o "$2" "$1"; }
+
+# parse_sums FILE: sets SUM, FILE and VER (e.g. 1.2.0-1) for this machine's architecture.
+parse_sums() {
+  local re="^([0-9a-f]{64})  (${PKG}_([0-9]+\.[0-9]+\.[0-9]+-[0-9]+)_${ARCH}\.deb)\$" line
+  while IFS= read -r line; do
+    if [[ $line =~ $re ]]; then
+      SUM=${BASH_REMATCH[1]} FILE=${BASH_REMATCH[2]} VER=${BASH_REMATCH[3]}
+      return 0
+    fi
+  done <"$1"
+  return 1
+}
+
+# get_deb: download FILE of release VER into cache/ unless it is there, and check what it is.
+get_deb() {
+  local f="$DIR/cache/$FILE"
+  if ! echo "$SUM  $f" | sha256sum -c --status 2>/dev/null; then
+    fetch "$BASE/download/v${VER%-*}/$FILE" "$f.part" || return 1
+    echo "$SUM  $f.part" | sha256sum -c --status || { rm -f "$f.part"; echo "checksum mismatch: $FILE" >&2; return 1; }
+    mv "$f.part" "$f"
+  fi
+  [ "$(dpkg-deb -f "$f" Package)" = "$PKG" ] && [ "$(dpkg-deb -f "$f" Version)" = "$VER" ] \
+    && [ "$(dpkg-deb -f "$f" Architecture)" = "$ARCH" ]
+}
+
+# install_deb FILE: keeps /etc/default/partslab as the admin left it.
+install_deb() {
+  DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 apt-get install -y -q --reinstall --allow-downgrades \
+    -o DPkg::Lock::Timeout=600 -o Dpkg::Use-Pty=0 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$1" 9>&-
+}
+
+# healthy: answers within 40 s, then still the same process and still answering 5 s later.
+healthy() {
+  local addr=$PARTSLAB_LISTEN pid
+  addr=${addr/#0.0.0.0:/127.0.0.1:}
+  addr=${addr/#\[::\]:/[::1]:}
+  for _ in $(seq 1 40); do
+    if [ "$(curl -fsS --noproxy '*' --max-time 3 "http://$addr/healthz" 2>/dev/null)" = ok ]; then
+      pid=$(systemctl show -p MainPID --value "$UNIT")
+      sleep 5
+      if [ "$pid" != 0 ] && [ "$(systemctl show -p MainPID --value "$UNIT")" = "$pid" ] \
+        && [ "$(curl -fsS --noproxy '*' --max-time 3 "http://$addr/healthz" 2>/dev/null)" = ok ]; then
+        return 0
+      fi
+    fi
+    sleep 1
+  done
+  return 1
+}
+
+finish() { # FROM TO
+  echo "$1 $2 $(date +%s)000" >"$DIR/last-update"
+  rm -f "$DIR/pending"
+  # A version that failed stays marked, unless this is that version and it works now.
+  if [ "$(cat "$DIR/failed-version" 2>/dev/null)" = "$2" ]; then rm -f "$DIR/failed-version"; fi
+  # Keep only the running version's package: it is what the next update would roll back to.
+  find "$DIR/cache" -type f ! -name "${PKG}_$2_*" -delete
+}
+
+rollback() { # FROM TO
+  echo "$2 did not start; going back to $1" >&2
+  echo "$2" >"$DIR/failed-version"
+  systemctl stop "$UNIT" || true
+  # The new version may have changed the database, so the copy from before goes back too. It goes
+  # first: whenever the old version runs again, it runs on the right database.
+  rm -f "$DATA"/partslab.db "$DATA"/partslab.db-wal "$DATA"/partslab.db-shm
+  cp -a "$DIR"/rollback/partslab.db* "$DATA/" || fail "$2 did not start and the database copy in $DIR/rollback could not be put back (disk full?)."
+  install_deb "$DIR/cache/${PKG}_$1_${ARCH}.deb" \
+    || dpkg -i --force-confdef --force-confold "$DIR/cache/${PKG}_$1_${ARCH}.deb" 9>&- \
+    || fail "$2 did not start and $1 could not be reinstalled. See: journalctl -u partslab-update -u partslabd"
+  rm -f "$DIR/pending"
+  systemctl reset-failed "$UNIT" 2>/dev/null || true
+  systemctl start "$UNIT" || true
+  healthy || fail "$2 did not start, and $1 is back but is not answering. See: journalctl -u partslabd"
+  status rolled_back "$2 did not start, so $1 was put back with its database. It will not be retried automatically."
+}
+
+# A power cut in the middle of an update leaves `pending`. If the server is up on either version,
+# keep it: devices may have synced since, so the database must not go back. Otherwise undo.
+if [ -s "$DIR/pending" ]; then
+  read -r FROM TO <"$DIR/pending"
+  if [ "$(dpkg-query -W -f '${db:Status-Status}' "$PKG")" = installed ] && healthy; then
+    if [ "$(installed)" = "$TO" ]; then finish "$FROM" "$TO"; else rm -f "$DIR/pending"; fi
+  else
+    rollback "$FROM" "$TO"
+  fi
+fi
+
+CUR=$(installed)
+fetch "$BASE/latest/download/SHA256SUMS" "$DIR/cache/SHA256SUMS" || fail "Could not reach the release channel."
+parse_sums "$DIR/cache/SHA256SUMS" || fail "The latest release has no $ARCH package."
+if ! dpkg --compare-versions "$VER" gt "$CUR"; then
+  status current "Up to date ($CUR)."
+  exit 0
+fi
+AVAILABLE=$VER
+if [ "$CMD" = check ]; then
+  status available "$VER is available. Install it with: sudo partslab-update"
+  exit 0
+fi
+if [ -n "$AUTO" ]; then
+  if [ "$(cat "$DIR/failed-version" 2>/dev/null)" = "$VER" ]; then
+    status rolled_back "$VER failed to start here before and is skipped. Retry with: sudo partslab-update"
+    exit 0
+  fi
+  if [ "$(systemctl show -p ActiveState --value "$UNIT")" = inactive ]; then
+    status available "$VER is available, but partslabd is stopped, so it was not installed."
+    exit 0
+  fi
+fi
+
+get_deb || fail "Could not download and verify $VER."
+NEW="$DIR/cache/$FILE" NEWVER=$VER
+
+# Nothing is touched until the way back is on disk.
+if [ ! -f "$DIR/cache/${PKG}_${CUR}_${ARCH}.deb" ]; then
+  { fetch "$BASE/download/v${CUR%-*}/SHA256SUMS" "$DIR/cache/SHA256SUMS" && parse_sums "$DIR/cache/SHA256SUMS" \
+    && [ "$VER" = "$CUR" ] && get_deb; } || fail "Not updating: the $CUR package needed for undoing it is not available."
+fi
+
+trap 'systemctl start "$UNIT" || true' EXIT      # until `pending` exists, any failure just restarts it
+systemctl stop "$UNIT"
+rm -f "$DIR"/rollback/*
+cp -a "$DATA"/partslab.db* "$DIR/rollback/" || fail "Not updating: could not copy the database (disk full?)."
+echo "$CUR $NEWVER" >"$DIR/pending"
+sync "$DIR/pending" "$DIR"/rollback/*
+trap - EXIT
+
+if install_deb "$NEW" && systemctl start "$UNIT" && healthy; then
+  finish "$CUR" "$NEWVER"
+  AVAILABLE=
+  status updated "Updated from $CUR to $NEWVER."
+else
+  rollback "$CUR" "$NEWVER"
+  exit 1
+fi

@@ -22,6 +22,8 @@ use std::sync::{Arc, Mutex};
 pub struct AppState {
     pub core: Mutex<ServerCore>,
     pub data_dir: PathBuf,
+    /// Written by `partslab-update` (.deb installs); absent elsewhere.
+    pub update_status: PathBuf,
 }
 
 pub type Shared = Arc<AppState>;
