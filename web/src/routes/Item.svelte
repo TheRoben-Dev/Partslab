@@ -272,5 +272,5 @@
   .recount { width: 7rem; }
   .x { all: unset; cursor: pointer; color: var(--muted); padding: 0 .25rem; }
   .hist { list-style: none; padding: 0; margin: 0; font-size: .75rem; }
-  @media (max-width: 720px) { .recount { width: 5.5rem; padding-inline: .4rem; appearance: textfield; } .qtybar .spacer { display: none; } }
+  @media (max-width: 720px) { .recount { width: 5.5rem; padding-inline: .4rem; } .recount::-webkit-inner-spin-button { display: none; } .qtybar .spacer { display: none; } }
 </style>
