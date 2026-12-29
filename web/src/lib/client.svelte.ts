@@ -8,6 +8,8 @@ const pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Err
 const listeners = new Set<() => void>();
 
 export const sync = $state<{ status: SyncStatus | null }>({ status: null });
+/** Viewers can look but not change anything: hide or disable every control that writes. */
+export const readOnly = () => sync.status?.role === 'viewer';
 /** Bumped whenever local data changes; views re-query when it changes. */
 export const data = $state({ version: 0 });
 

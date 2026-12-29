@@ -17,6 +17,7 @@
   let offY = $state(Number(localStorage.getItem('labels.offY') ?? 0));
   let pdfUrl = $state<string | null>(null);
   let busy = $state(false);
+  let err = $state('');
 
   $effect(() => {
     db.listLocations().then((l) => (locations = l));
@@ -33,6 +34,7 @@
 
   async function generate() {
     busy = true;
+    err = '';
     try {
       localStorage.setItem('labels.preset', preset);
       localStorage.setItem('labels.offX', String(offX));
@@ -47,6 +49,8 @@
       );
       if (pdfUrl) URL.revokeObjectURL(pdfUrl);
       pdfUrl = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/pdf' }));
+    } catch (e) {
+      err = (e as Error).message;
     } finally {
       busy = false;
     }
@@ -86,6 +90,7 @@
       {#each Array(p.cols * p.rows) as _, i (i)}<span class:used={i < skip} class:fill={i >= skip && i < skip + nLoc + nItem}></span>{/each}
     </div>
     <button class="primary" disabled={busy || nLoc + nItem === 0} onclick={generate}>{busy ? 'Generating…' : `Generate PDF (${nLoc + nItem})`}</button>
+    {#if err}<p class="err">{err}</p>{/if}
     {#if pdfUrl}
       <div class="row"><a class="btn" href={pdfUrl} target="_blank" rel="noopener">Open PDF</a><a class="btn" href={pdfUrl} download="partslab-labels.pdf">Download</a></div>
       <p class="muted small">Tip: test-print on plain paper and hold it against a sheet; use the nudge fields if it's off.</p>
@@ -99,8 +104,9 @@
   .pick { max-height: 40vh; overflow: auto; }
   .pick label.item { margin: 0; font-size: .9rem; color: var(--text); cursor: pointer; }
   .pick input { width: auto; min-height: 0; }
+  .err { color: var(--danger); }
   .small { font-size: .78rem; }
-  .sheet { display: grid; grid-template-columns: repeat(var(--cols), 1fr); gap: 2px; aspect-ratio: 210 / 297; max-height: 240px; padding: 6px; background: #fff1; border-radius: 4px; }
+  .sheet { display: grid; grid-template-columns: repeat(var(--cols), 1fr); gap: 2px; aspect-ratio: 210 / 297; max-height: 240px; padding: 6px; background: color-mix(in srgb, var(--muted) 20%, transparent); border-radius: 4px; }
   .sheet span { background: var(--surface-2); border-radius: 2px; }
   .sheet .used { background: repeating-linear-gradient(45deg, var(--border) 0 3px, transparent 3px 6px); }
   .sheet .fill { background: var(--accent); }

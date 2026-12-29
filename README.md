@@ -8,7 +8,7 @@ your LAN / Tailscale. No cloud services.
 
 ## Status
 
-_Last updated: 2026-12-11. This section is kept current with every PR._
+_Last updated: 2026-12-28. This section is kept current with every PR._
 
 | Phase | State |
 |---|---|
@@ -19,6 +19,7 @@ _Last updated: 2026-12-11. This section is kept current with every PR._
 | 4a. v1.0: purchases + warranty, RMA cases, loans with due dates + reminders, low-stock alerts, Alerts screen, local notifications, `is:` search filters | ✅ done (PR #4) |
 | 4b. v1.0: move a whole bin, CSV import, insurance export (CSV + PDF) | ✅ done (PR #5) |
 | 4c. v1.0: REST API with OpenAPI docs, multi-user with roles | ✅ done (PR #6) |
+| 5. Interface polish: phone layout + More tab, light theme, read-only views, readable conflicts, SSD/HDD search, compact insurance PDF | ✅ done (PR #8) |
 
 **MVP complete (all 6 MVP features).** Roben chose v1.0 features before the Tauri desktop app;
 **v1.0 complete** (PRs #4, #5, #6, merged 2026-12-11).
@@ -53,6 +54,12 @@ pairing QR codes and API tokens from the app or `partslab-admin`; viewers' apps 
 and the server enforces it), and a REST API over every entity (CRUD, search, stock adjust) whose
 writes sync to all devices like app edits, with an OpenAPI 3.1 spec generated from the schema
 and self-hosted docs at `/api/docs`.
+Interface polish (PR #8): no phone screen is wider than the display, and a More tab reaches Alerts,
+Labels, Import/Export, Types and Sync; dark by default with a light or follow-the-system theme per
+device (Sync → Appearance); viewers see values without edit controls; conflicts name places and
+types instead of ids; `SATA SSD in garage` also finds drives filed only by interface and form
+factor (a 2.5" SATA drive with no drive type matches both `ssd` and `hdd`; the Storage preset now
+has a Drive type field); insurance PDF rows without a photo take only the height of their text.
 
 **Decisions taken (defaults, open to change):** amd64 Ubuntu 24.04 host; single user with a
 multi-user-ready schema; PWA first; A4 sticker sheets + QR; PWA stores data in SQLite-wasm on

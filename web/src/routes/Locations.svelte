@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { db, data } from '../lib/client.svelte';
+  import { db, data, readOnly } from '../lib/client.svelte';
   import { go } from '../lib/router.svelte';
   import type { Item, Location } from '../worker/queries';
   import { descendants, locationTree, optionLabel } from '../lib/tree';
@@ -118,12 +118,14 @@
       <div class="row"><button class="primary">Save</button><button type="button" onclick={() => (editing = false)}>Cancel</button><span class="spacer"></span><button type="button" class="danger" onclick={remove}>Delete</button></div>
     </form>
   {:else}
-    <div class="row">
+    <div class="row head">
       <h1 class="grow">{here.location.name ?? 'Unnamed'} {#if here.location.code}<span class="chip mono">{here.location.code}</span>{/if}</h1>
-      <a class="btn" href="#/labels?loc={id}">Label</a>
+      {#if !readOnly() || here.location.code}<a class="btn" href="#/labels?loc={id}">Label</a>{/if}
+      {#if !readOnly()}
       <button onclick={() => ((moving = moving === 'place' ? null : 'place'), (moveTo = here?.location?.parent_id ?? ''))}>Move</button>
       <button onclick={startEdit}>Edit</button>
       <a class="btn primary" href="#/new?loc={id}">Add item here</a>
+      {/if}
     </div>
     {#if here.location.notes}<p class="muted">{here.location.notes}</p>{/if}
   {/if}
@@ -151,7 +153,7 @@
   {/if}
 
   <div class="row"><h3 class="grow">Items ({here.items.length})</h3>
-    {#if here.items.length || here.children.length}<button class="link" onclick={() => ((moving = 'contents'), (moveTo = ''))}>Empty into…</button>{/if}
+    {#if !readOnly() && (here.items.length || here.children.length)}<button class="link" onclick={() => ((moving = 'contents'), (moveTo = ''))}>Empty into…</button>{/if}
   </div>
   {#if here.items.length}
     <ul class="list">
@@ -166,19 +168,26 @@
   <p class="empty">This place doesn't exist on this device. <a href="#/locations">Back</a></p>
 {/if}
 
+{#if !readOnly()}
 <h3>{id ? 'Add a place inside' : 'Add a place'}</h3>
 <form class="row add" onsubmit={add}>
   <select bind:value={newKind} class="kindsel">{#each kinds as k (k)}<option>{k}</option>{/each}</select>
   <input placeholder="Name, e.g. Garage or Bin A3" bind:value={newName} />
   <button class="primary" disabled={!newName.trim()}>Add</button>
 </form>
+{/if}
 
 <style>
   .kind { font: 11px var(--mono); color: var(--muted); width: 5.5rem; text-transform: uppercase; }
   .count { font-variant-numeric: tabular-nums; }
   .kindsel { width: 8rem; flex: none; }
-  .add input { flex: 1; }
+  .add input { flex: 1; min-width: 0; }
   .move { flex-wrap: wrap; gap: .5rem; padding: .6rem .75rem; }
   .move select { flex: 1; min-width: 12rem; }
+  @media (max-width: 720px) {
+    .head { flex-wrap: wrap; }
+    .head h1 { flex: 1 0 100%; }
+    .head > :is(button, a) { flex: 1 1 auto; padding: 0 .7rem; }
+  }
   button.link { all: unset; cursor: pointer; color: var(--accent); font-size: .85rem; }
 </style>

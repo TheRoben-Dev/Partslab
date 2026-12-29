@@ -2,6 +2,7 @@
   import { db, sync } from '../lib/client.svelte';
   import { timeAgo } from '../lib/format';
   import { notify } from '../lib/notify.svelte';
+  import { setTheme, theme, type Theme } from '../lib/theme.svelte';
   import People from '../lib/People.svelte';
 
   const s = $derived(sync.status);
@@ -25,7 +26,7 @@
       <dt>Local storage</dt><dd>{s.storage}{persisted === false ? ' · browser may evict it under pressure' : ''}</dd>
     </dl>
     {#if s.lastError}<p class="err">{s.lastError}</p>{/if}
-    <div class="row">
+    <div class="row wrap">
       <button class="primary" disabled={!s.paired || s.syncing} onclick={() => db.sync()}>Sync now</button>
       <a class="btn" href="#/pair">{s.paired ? 'Re-pair' : 'Pair with server'}</a>
       {#if persisted === false}<button onclick={async () => (persisted = (await navigator.storage.persist()) ?? false)}>Keep data permanently</button>{/if}
@@ -37,6 +38,14 @@
 
 <h3>Data</h3>
 <p><a href="#/data">Import from CSV, export for insurance (CSV + PDF)</a></p>
+
+<h3>Appearance</h3>
+<div class="card row">
+  <label for="theme" class="grow">Theme on this device</label>
+  <select id="theme" value={theme.choice} onchange={(e) => setTheme(e.currentTarget.value as Theme)}>
+    <option value="dark">Dark</option><option value="light">Light</option><option value="system">Follow the system</option>
+  </select>
+</div>
 
 <h3>Notifications</h3>
 <div class="card">
@@ -58,6 +67,8 @@
   dl { display: grid; grid-template-columns: max-content 1fr; gap: .4rem 1rem; margin: 0 0 1rem; }
   dt { color: var(--muted); }
   dd { margin: 0; overflow-wrap: anywhere; }
+  .wrap { flex-wrap: wrap; }
+  #theme { width: auto; }
   .small { font-size: .78rem; }
   .err { color: var(--danger); }
 </style>

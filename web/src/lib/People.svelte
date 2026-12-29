@@ -137,7 +137,13 @@
   .acts { text-align: right; white-space: nowrap; }
   .acts button { margin-left: .4rem; }
   .off { opacity: .55; }
-  .add input { flex: 1; }
+  @media (max-width: 720px) {
+    .acts { white-space: normal; }
+    .add { flex-wrap: wrap; }
+    .add input { flex-basis: 100%; }
+    .acts button { margin: .15rem 0; }
+  }
+  .add input { flex: 1; min-width: 0; }
   .add select { width: 7rem; flex: none; }
   .small { font-size: .8rem; }
   .err { color: var(--danger); margin: 0; }

@@ -70,6 +70,15 @@ try {
   };
   const shot = async (page, name) => screens && (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: join(screens, `${name}.png`), fullPage: true }));
 
+  // Nothing may be wider than the screen: that shifts the bottom bar and cuts buttons off.
+  const fits = async (page, hash) => {
+    await page.goto(`${base}/#${hash}`);
+    await page.waitForTimeout(300);
+    const [need, have, who] = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth,
+      [...document.querySelectorAll('main *')].filter((e) => e.getBoundingClientRect().right > innerWidth).map((e) => `${e.tagName}.${e.className}`).slice(0, 4).join(' > ')]);
+    if (need > have) throw new Error(`#${hash} is ${need}px wide on a ${have}px screen: ${who}`);
+  };
+
   step('pair device A (desktop)');
   const A = await device('A', { width: 1280, height: 800 });
 
@@ -287,6 +296,17 @@ try {
   const C = await device('C', { width: 820, height: 1180 }, kimCode);
   await C.page.locator('header .chip', { hasText: 'read only' }).waitFor({ timeout: 15_000 });
   if (await C.page.locator('nav a[href="#/new"]').count()) throw new Error('viewer should not see Add');
+  for (const url of [screwsUrl, `${base}/#/loc/${deskId}`, `${base}/#/categories`, `${base}/#/data`]) {
+    await C.page.goto(url.replace(/^.*#/, `${base}/#`));
+    await C.page.waitForTimeout(400);
+    const names = await C.page.locator('main button:visible, main a.btn:visible').allInnerTexts();
+    const writes = names.filter((n) => /^(Save|−1|\+1|Set|Lend|Move|Edit|Delete|Add|Open RMA|Import|Empty)/.test(n.trim()));
+    if (writes.length) throw new Error(`viewer sees ${writes.join(', ')} on ${url}`);
+  }
+  await C.page.goto(screwsUrl.replace(/^.*#/, `${base}/#`));
+  await C.page.locator('#name:disabled').waitFor();
+  await shot(C.page, 'viewer-item');
+  await C.page.goto(`${base}/#/`);
   await searchFor(C.page, 'samsung', 1);
 
   step('A promotes Kim to editor; C can add after its next sync');
@@ -317,6 +337,48 @@ try {
     const r = await fetch(`${base}${path}`);
     if (!r.ok) throw new Error(`${path}: ${r.status}`);
   }
+
+  step('phone: every screen fits, More links to the rest, light theme sticks');
+  const deskPath = `/loc/${deskId}`;
+  for (const h of ['/', '/locations', deskPath, '/new', new URL(ramUrl).hash.slice(1), '/scan', '/more', '/alerts', '/labels', '/data', '/categories', '/settings', '/conflicts']) await fits(B.page, h);
+  await B.page.goto(`${base}/#${deskPath}`);
+  await shot(B.page, 'phone-place');
+  await B.page.locator('nav a', { hasText: 'More' }).click();
+  await shot(B.page, 'phone-more');
+  await B.page.locator('main a', { hasText: 'Types' }).click();
+  await B.page.getByRole('heading', { name: 'Types' }).waitFor();
+  await B.page.goto(`${base}/#/settings`);
+  await B.page.getByLabel('Theme on this device').selectOption('light');
+  await B.page.reload();
+  await B.page.locator('html.light').waitFor();
+  await B.page.goto(`${base}/#/`);
+  await shot(B.page, 'phone-light');
+
+  step('both move the same item offline → the conflict names the places');
+  await synced(A.page);
+  await synced(B.page);
+  const ramHash = new URL(ramUrl).hash;
+  const moveTo = async (d, label) => {
+    await d.page.goto(`${base}/${ramHash}`);
+    await d.page.waitForFunction(() => document.querySelector('#name')?.value); // the item has loaded
+    const value = await d.page.locator('#loc option', { hasText: label }).first().getAttribute('value');
+    await d.page.locator('#loc').selectOption(value);
+    await d.page.getByRole('button', { name: 'Save', exact: true }).click();
+    await d.page.locator('.crumbs', { hasText: label }).waitFor();
+  };
+  await A.ctx.setOffline(true);
+  await B.ctx.setOffline(true);
+  await moveTo(A, 'Rack');
+  await moveTo(B, 'Office');
+  await A.ctx.setOffline(false);
+  await A.page.locator('.pill.ok').waitFor({ timeout: 15_000 });
+  await B.ctx.setOffline(false);
+  await B.page.locator('.pill.ok').waitFor({ timeout: 15_000 });
+  await synced(A.page);
+  await A.page.goto(`${base}/#/conflicts`);
+  await A.page.locator('.conflict .val', { hasText: 'Office / Rack' }).waitFor();
+  await A.page.locator('.conflict .val', { hasText: /^Office$/ }).waitFor();
+  await shot(A.page, 'conflict-places');
 
   if (external.length) throw new Error(`requests left the server origin:\n${external.join('\n')}`);
   const real = errors.filter((e) => !/Failed to load resource|ERR_INTERNET_DISCONNECTED|Failed to fetch/.test(e));

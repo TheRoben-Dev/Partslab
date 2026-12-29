@@ -1,6 +1,6 @@
 <script lang="ts">
   // Import items from CSV, export the inventory for insurance (CSV + PDF).
-  import { db, data } from '../lib/client.svelte';
+  import { db, data, readOnly } from '../lib/client.svelte';
   import { locationTree, optionLabel } from '../lib/tree';
   import { money } from '../lib/format';
   import { TARGETS, type Target } from '../engine/importer';
@@ -134,6 +134,7 @@
 
 <h1>Import &amp; export</h1>
 
+{#if !readOnly()}
 <section class="card stack">
   <h3>Import items from CSV</h3>
   <p class="muted small">Any spreadsheet saved as CSV (comma, semicolon or tab). Headers like Name, Category, Place, Qty, Serial,
@@ -185,6 +186,7 @@
     {#if !mapping.includes('name')}<p class="err small">Pick which column is the item name.</p>{/if}
   {/if}
 </section>
+{/if}
 
 <section class="card stack">
   <h3>Insurance export</h3>

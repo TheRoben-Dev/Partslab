@@ -1,5 +1,5 @@
 // Insurance inventory PDF, generated on the device (pdf-lib): a summary page with totals per
-// currency, then one row per item with its first photo, identifiers and purchase details.
+// currency, then one row per item with identifiers, purchase details and its first photo, if any.
 import type { InventoryRow } from '../engine/inventory';
 import { totals } from '../engine/inventory';
 import { winAnsi } from './labels';
@@ -9,7 +9,7 @@ const MM = 72 / 25.4;
 const W = 210 * MM;
 const H = 297 * MM;
 const M = 15 * MM;
-const ROW = 30 * MM;
+const PHOTO_ROW = 30 * MM; // rows without a photo are only as tall as their text
 const THUMB = 26 * MM;
 
 export interface InsuranceOptions {
@@ -76,6 +76,28 @@ export async function insurancePdf(rows: InventoryRow[], o: InsuranceOptions): P
   y = H - M;
   let lastLoc: string | null = null;
   for (const r of rows) {
+    const bytes = o.photos && r.photo ? await o.getPhoto(r.photo).catch(() => null) : null;
+    let img = null;
+    if (bytes) {
+      const b = new Uint8Array(bytes);
+      try {
+        img = b[0] === 0xff && b[1] === 0xd8 ? await doc.embedJpg(b) : b[0] === 0x89 && b[1] === 0x50 ? await doc.embedPng(b) : null;
+      } catch {
+        img = null;
+      }
+    }
+    const textW = W - 2 * M - 40 * MM - (img ? THUMB + 5 * MM : 0);
+    const missing = o.photos && r.photo && !img ? 'Photo not on this device' : '';
+    const details = [
+      { s: [r.manufacturer, r.model, r.category].filter(Boolean).join(' · '), f: font, size: 9, grey: false },
+      { s: [r.serial ? `S/N ${r.serial}` : '', r.qty != null ? `Qty ${r.qty}` : '', r.condition ?? ''].filter(Boolean).join('   '), f: mono, size: 8.5, grey: false },
+      {
+        s: [r.purchased_on ? `Bought ${r.purchased_on}` : '', r.store ?? '', r.warranty_until ? `Warranty to ${r.warranty_until}` : '',
+          r.receipts ? 'Receipt on file' : '', missing].filter(Boolean).join(' · '),
+        f: font, size: 8.5, grey: true,
+      },
+    ].filter((d) => d.s);
+    const ROW = Math.max(img ? PHOTO_ROW : 0, 13 + details.length * 13 + 12);
     const needHeader = r.location !== lastLoc;
     if (y - ROW - (needHeader ? 18 : 0) < M) {
       footer();
@@ -89,33 +111,16 @@ export async function insurancePdf(rows: InventoryRow[], o: InsuranceOptions): P
       lastLoc = r.location;
     }
     const top = y;
-    let x = M;
-    if (o.photos) {
-      const bytes = r.photo ? await o.getPhoto(r.photo).catch(() => null) : null;
-      let img = null;
-      if (bytes) {
-        const b = new Uint8Array(bytes);
-        try {
-          img = b[0] === 0xff && b[1] === 0xd8 ? await doc.embedJpg(b) : b[0] === 0x89 && b[1] === 0x50 ? await doc.embedPng(b) : null;
-        } catch {
-          img = null;
-        }
-      }
-      if (img) {
-        const s = Math.min(THUMB / img.width, THUMB / img.height);
-        page.drawImage(img, { x: x + (THUMB - img.width * s) / 2, y: top - 2 - THUMB + (THUMB - img.height * s) / 2, width: img.width * s, height: img.height * s });
-      } else page.drawRectangle({ x, y: top - 2 - THUMB, width: THUMB, height: THUMB, borderColor: line, borderWidth: 0.5 });
-      x += THUMB + 5 * MM;
+    page.drawText(fit(r.name || 'Unnamed', bold, 11, textW), { x: M, y: top - 13, size: 11, font: bold });
+    details.forEach((d, i) =>
+      page.drawText(fit(d.s, d.f, d.size, textW), { x: M, y: top - 26 - i * 13, size: d.size, font: d.f, ...(d.grey ? { color: grey } : {}) }));
+    if (img) {
+      const s = Math.min(THUMB / img.width, THUMB / img.height);
+      page.drawImage(img, {
+        x: M + textW + 5 * MM + (THUMB - img.width * s) / 2, y: top - 2 - THUMB + (THUMB - img.height * s) / 2,
+        width: img.width * s, height: img.height * s,
+      });
     }
-    const textW = W - M - x - 45 * MM;
-    page.drawText(fit(r.name || 'Unnamed', bold, 11, textW), { x, y: top - 13, size: 11, font: bold });
-    const l2 = [r.manufacturer, r.model, r.category].filter(Boolean).join(' · ');
-    if (l2) page.drawText(fit(l2, font, 9, textW), { x, y: top - 26, size: 9, font });
-    const ids = [r.serial ? `S/N ${r.serial}` : '', r.qty != null ? `Qty ${r.qty}` : '', r.condition ?? ''].filter(Boolean).join('   ');
-    if (ids) page.drawText(fit(ids, mono, 8.5, textW), { x, y: top - 39, size: 8.5, font: mono });
-    const l4 = [r.purchased_on ? `Bought ${r.purchased_on}` : '', r.store ?? '', r.warranty_until ? `Warranty to ${r.warranty_until}` : '', r.receipts ? 'Receipt on file' : '']
-      .filter(Boolean).join(' · ');
-    if (l4) page.drawText(fit(l4, font, 8.5, textW), { x, y: top - 52, size: 8.5, font, color: grey });
     const price = r.price_cents != null ? t(money(r.price_cents, r.currency)) : '-';
     page.drawText(price, { x: W - M - bold.widthOfTextAtSize(price, 11), y: top - 13, size: 11, font: bold });
     y -= ROW;

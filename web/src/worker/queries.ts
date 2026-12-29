@@ -175,10 +175,26 @@ export interface Conflict {
   winner_device: string | null;
   loser_device: string | null;
   subject: string | null;
+  /** Names for values that are ids (places, types); null when the raw value is already readable. */
+  winner_name: string | null;
+  loser_name: string | null;
+}
+
+/** What an id stored in a reference field points to, as a person would say it. */
+function refName(db: Db, entity: string, field: string, json: string | null): string | null {
+  const place = field === 'location_id' || (entity === 'location' && field === 'parent_id');
+  const type = field === 'category_id' || (entity === 'category' && field === 'parent_id');
+  if (!place && !type) return null;
+  const id = json == null ? null : (JSON.parse(json) as string | null);
+  if (id == null) return field === 'parent_id' ? 'Top level' : place ? 'No place' : 'No type';
+  const name = place
+    ? locationPath(db, id).map((p) => p.name ?? 'Unnamed').join(' / ')
+    : (db.get<{ name: string | null }>('SELECT name FROM categories WHERE id = ?1', [id])?.name ?? '');
+  return name || (place ? 'Unknown place' : 'Unknown type');
 }
 
 export function listConflicts(db: Db): Conflict[] {
-  return db.all<Conflict>(
+  const rows = db.all<Omit<Conflict, 'winner_name' | 'loser_name'>>(
     `SELECT c.id, c.entity, c.entity_id, c.field, c.winner_value, c.loser_value, c.winner_device, c.loser_device,
             COALESCE(i.name, l.name, cat.name) AS subject
        FROM conflicts c
@@ -188,6 +204,11 @@ export function listConflicts(db: Db): Conflict[] {
       WHERE c.status = 'open' AND c.deleted = 0
       ORDER BY c.id`,
   );
+  return rows.map((c) => ({
+    ...c,
+    winner_name: refName(db, c.entity, c.field, c.winner_value),
+    loser_name: refName(db, c.entity, c.field, c.loser_value),
+  }));
 }
 
 export interface Purchase {

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { db, data } from './client.svelte';
+  import { db, data, readOnly } from './client.svelte';
   import { prepareUpload } from './images';
 
   let { ownerType, ownerId }: { ownerType: string; ownerId: string } = $props();
@@ -42,14 +42,14 @@
   function drop(e: DragEvent) {
     e.preventDefault();
     dragging = false;
-    void add(e.dataTransfer?.files ?? null);
+    if (!readOnly()) void add(e.dataTransfer?.files ?? null);
   }
 
   const kb = (n: number) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.round(n / 1024)} KB`);
 </script>
 
 <div class="att" class:dragging role="group" aria-label="Photos and files"
-  ondragover={(e) => { e.preventDefault(); dragging = true; }} ondragleave={() => (dragging = false)} ondrop={drop}>
+  ondragover={(e) => { e.preventDefault(); dragging = !readOnly(); }} ondragleave={() => (dragging = false)} ondrop={drop}>
   <div class="grid-att">
     {#each atts as a (a.id)}
       <figure>
@@ -61,11 +61,12 @@
           <div class="doc muted" title="Not on this device yet; it downloads on the next sync">…</div>
         {/if}
         <figcaption><span class="chip">{a.kind}</span> <span class="muted">{kb(a.size)}</span>
-          <button type="button" class="x" aria-label="Remove {a.filename}" onclick={() => db.remove('attachment', a.id)}>×</button>
+          {#if !readOnly()}<button type="button" class="x" aria-label="Remove {a.filename}" onclick={() => db.remove('attachment', a.id)}>×</button>{/if}
         </figcaption>
       </figure>
     {/each}
   </div>
+  {#if readOnly()}{#if !atts.length}<p class="muted">No photos or files.</p>{/if}{:else}
   <div class="row add">
     <select bind:value={kind} aria-label="Attachment type" style="width:8.5rem">
       <option value="photo">Photo</option><option value="receipt">Receipt</option><option value="manual">Manual</option><option value="document">Document</option>
@@ -74,6 +75,7 @@
     <label class="btn">Choose files<input type="file" accept="image/*,application/pdf" multiple onchange={(e) => add(e.currentTarget.files)} /></label>
     {#if busy}<span class="muted">Saving…</span>{:else}<span class="muted hint">or drop files here</span>{/if}
   </div>
+  {/if}
 </div>
 
 <style>

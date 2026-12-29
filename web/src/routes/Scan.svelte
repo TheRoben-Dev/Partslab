@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { db } from '../lib/client.svelte';
+  import { db, readOnly } from '../lib/client.svelte';
   import { go } from '../lib/router.svelte';
   import type { Resolved } from '../engine/codes';
 
@@ -124,7 +124,7 @@
       <p class="muted">Not in your inventory yet.</p>
     {/if}
     <div class="row">
-      <a class="btn primary" href="#/new?barcode={encodeURIComponent(result.code)}">New item with this barcode</a>
+      {#if !readOnly()}<a class="btn primary" href="#/new?barcode={encodeURIComponent(result.code)}">New item with this barcode</a>{/if}
       <button onclick={start}>Scan again</button>
     </div>
   </div>

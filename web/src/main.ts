@@ -2,6 +2,9 @@ import { mount } from 'svelte';
 import './app.css';
 import App from './App.svelte';
 import { isDesktop } from './lib/platform';
+import { applyTheme } from './lib/theme.svelte';
+
+applyTheme();
 
 mount(App, { target: document.getElementById('app')! });
 

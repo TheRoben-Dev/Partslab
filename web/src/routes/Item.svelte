@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { db, data } from '../lib/client.svelte';
+  import { db, data, readOnly } from '../lib/client.svelte';
   import { go, route } from '../lib/router.svelte';
   import { shortDevice } from '../lib/format';
   import Attachments from '../lib/Attachments.svelte';
@@ -77,7 +77,7 @@
   }
 
   async function save() {
-    if (!form.name.trim()) return;
+    if (!form.name.trim() || readOnly()) return;
     saving = true;
     const out: Record<string, unknown> = {
       name: form.name.trim(), category_id: nul(form.category_id), location_id: nul(form.location_id),
@@ -150,27 +150,31 @@
         {/if}
         <h1>{id ? form.name || 'Untitled' : 'New item'}</h1>
       </div>
-      {#if detail?.item.deleted}
+      {#if detail?.item.deleted && !readOnly()}
         <button type="button" onclick={() => id && db.restore('item', id)}>Restore</button>
-      {:else if id}
+      {:else if id && (!readOnly() || detail?.item.label_code)}
         <a class="btn" href="#/labels?item={id}" title="Print a QR label">Label{detail?.item.label_code ? ` ${detail.item.label_code}` : ''}</a>
       {/if}
-      <button class="primary" title="Ctrl/⌘ + S" disabled={saving || !form.name.trim() || (!!id && !dirty)}>{id ? 'Save' : 'Create'}</button>
+      {#if !readOnly()}<button class="primary" title="Ctrl/⌘ + S" disabled={saving || !form.name.trim() || (!!id && !dirty)}>{id ? 'Save' : 'Create'}</button>{/if}
     </div>
+    {#if readOnly()}<p class="muted">Your account is read only. Ask an owner for editor access to change this item.</p>{/if}
     {#if detail?.item.deleted}<p class="chip warn">This item is deleted.</p>{/if}
 
     {#if id && form.tracking === 'stock'}
       <div class="card row qtybar">
         <span class="muted">In stock</span>
         <span class="qty mono" class:low={detail?.item.low_stock_threshold != null && (detail?.item.qty ?? 0) <= detail.item.low_stock_threshold}>{detail?.item.qty ?? 0}</span>
+        {#if !readOnly()}
         <button type="button" class="icon" onclick={() => adjust(-1)} aria-label="Use one">−1</button>
         <button type="button" class="icon" onclick={() => adjust(1)} aria-label="Add one">+1</button>
         <span class="spacer"></span>
         <input class="recount" type="number" inputmode="numeric" placeholder="Recount" bind:value={recount} oninput={(e) => e.stopPropagation()} />
         <button type="button" onclick={doRecount} disabled={nul(recount) === null}>Set</button>
+        {/if}
       </div>
     {/if}
 
+    <fieldset class="plain stack" disabled={readOnly()}>
     <div class="grid">
       <div class="field wide"><label for="name">Name</label><input id="name" bind:value={form.name} required placeholder="e.g. Kingston Fury Beast 2x16GB" /></div>
       <div class="field"><label for="cat">Category</label>
@@ -226,17 +230,18 @@
       {/each}
       {#each extraKeys as k (k)}
         <div class="field">
-          <label for="spec-{k}" class="row">{k}<span class="spacer"></span><button type="button" class="x" onclick={() => removeSpec(k)} aria-label="Remove {k}">×</button></label>
+          <label for="spec-{k}" class="row">{k}<span class="spacer"></span>{#if !readOnly()}<button type="button" class="x" onclick={() => removeSpec(k)} aria-label="Remove {k}">×</button>{/if}</label>
           <input id="spec-{k}" bind:value={specs[k]} />
         </div>
       {/each}
-      <div class="field">
+      {#if !readOnly()}<div class="field">
         <label for="newspec">Add spec</label>
         <div class="row"><input id="newspec" class="mono" placeholder="capacity_gb" bind:value={newKey} onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), addSpec())} /><button type="button" onclick={addSpec}>Add</button></div>
-      </div>
+      </div>{/if}
     </div>
 
     <div class="field"><label for="notes">Notes</label><textarea id="notes" bind:value={form.notes}></textarea></div>
+    </fieldset>
   </form>
 
   {#if id}
@@ -252,7 +257,7 @@
           <li>{new Date(Number(h.hlc.slice(0, 13))).toLocaleString()} · {h.field} · {shortDevice(h.device_id)}</li>
         {/each}
       </ul>
-      <div class="row"><span class="spacer"></span><button type="button" class="danger" onclick={remove}>Delete item</button></div>
+      {#if !readOnly()}<div class="row"><span class="spacer"></span><button type="button" class="danger" onclick={remove}>Delete item</button></div>{/if}
     </div>
   {/if}
 {/if}
