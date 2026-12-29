@@ -14,8 +14,9 @@
     if (!s) return { cls: 'idle', text: 'Starting…', title: '' };
     if (!s.paired) return { cls: 'warn', text: 'Not paired', title: 'Pair this device with your server' };
     if (s.syncing) return { cls: 'busy', text: 'Syncing…', title: '' };
-    if (s.lastError) return { cls: 'err', text: 'Sync error', title: s.lastError };
+    // Before lastError: a sync cut off by losing the connection is not an error to look into.
     if (!s.online) return { cls: 'warn', text: `Offline${s.pending ? ` · ${s.pending} pending` : ''}`, title: 'Changes are saved locally' };
+    if (s.lastError) return { cls: 'err', text: 'Sync error', title: s.lastError };
     if (s.pending) return { cls: 'busy', text: `${s.pending} pending`, title: '' };
     return { cls: 'ok', text: 'Synced', title: `Last sync ${timeAgo(s.lastSyncAt)}` };
   });

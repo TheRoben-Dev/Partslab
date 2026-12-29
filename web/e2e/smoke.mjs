@@ -182,7 +182,17 @@ try {
   await B.page.waitForFunction((id) => location.hash === `#/loc/${id}`, deskId, { timeout: 10_000 });
 
   step('offline: A uses 2 screws while offline, B adds 1 online');
+  // Drop the connection in the middle of a sync: the pill must say Offline, not stay on the failed sync.
+  let cut, reached;
+  const dropped = new Promise((r) => (cut = r));
+  const midSync = new Promise((r) => (reached = r));
+  await A.ctx.route('**/api/v1/sync/pull*', async (r) => { reached(); await dropped; await r.abort('internetdisconnected'); });
+  await A.page.locator('.pill').click();
+  await midSync;
   await A.ctx.setOffline(true);
+  cut();
+  await A.page.locator('.pill', { hasText: /^\s*(Offline|Sync error)/ }).waitFor();
+  await A.ctx.unroute('**/api/v1/sync/pull*');
   await A.page.goto(screwsUrl);
   await A.page.getByRole('button', { name: 'Use one' }).click();
   await A.page.getByRole('button', { name: 'Use one' }).click();
