@@ -90,6 +90,7 @@
   .search { position: relative; }
   .search input { min-height: 46px; font-size: 1rem; padding-right: 2.5rem; }
   .hint { position: absolute; right: .75rem; top: 50%; transform: translateY(-50%); }
+  @media (pointer: coarse) { .search input { padding-right: .65rem; } }
   .meta { font-size: .8rem; margin: .5rem .15rem .6rem; }
   .title { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sub { font-size: .78rem; display: flex; gap: .3rem; }

@@ -28,6 +28,12 @@
 * { box-sizing: border-box; }
 html { touch-action: manipulation; } /* no double-tap zoom when tapping buttons quickly */
 body { margin: 0; min-height: 100dvh; }
+/* iOS starts the installed app one status bar short, and paints nothing below that line, until the page
+   is as tall as the screen (WebKit 301108). So make it that tall, never taller: the cap keeps short pages
+   from scrolling once iOS has grown the viewport. Without a top inset this is plain 100%. */
+@media (display-mode: standalone) {
+  html { min-height: min(100lvh, calc(100% + env(safe-area-inset-top))); }
+}
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
 h1, h2, h3 { margin: 0 0 .5rem; font-weight: 600; letter-spacing: -.01em; }
@@ -86,5 +92,6 @@ button:disabled { opacity: .5; cursor: default; }
 .crumbs a { color: var(--muted); }
 .crumbs a:hover { color: var(--text); }
 kbd { font: 11px var(--mono); padding: 1px 5px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; color: var(--muted); }
+@media (pointer: coarse) { kbd, .keys { display: none !important; } } /* no keyboard, no shortcut hints */
 fieldset.plain { border: 0; margin: 0; padding: 0; min-width: 0; }
 fieldset:disabled :is(input, select, textarea) { opacity: 1; color: var(--text); -webkit-text-fill-color: var(--text); cursor: default; }

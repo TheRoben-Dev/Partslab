@@ -22,6 +22,7 @@ _Last updated: 2026-12-29. This section is kept current with every PR._
 | 5. Interface polish: phone layout + More tab, light theme, read-only views, readable conflicts, SSD/HDD search, compact insurance PDF | ✅ done (PR #8) |
 | 6. Automatic updates for the server `.deb` (daily, with rollback), releases from CI | ✅ done (PR #9) |
 | 7. iPhone fix: no zoom when tapping fields or double-tapping buttons (server 1.0.1) | ✅ done (PR #10) |
+| 8. iPhone fixes: bottom bar sits on the screen edge at launch, sharp header, no keyboard hints on touch screens (server 1.0.2) | ✅ done (PR #11) |
 
 **MVP complete (all 6 MVP features).** Roben chose v1.0 features before the Tauri desktop app;
 **v1.0 complete** (PRs #4, #5, #6, merged 2026-12-11).

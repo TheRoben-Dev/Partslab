@@ -61,8 +61,8 @@
   {/if}
 </div>
 
-<h3>Keyboard</h3>
-<p class="muted"><kbd>/</kbd> or <kbd>Ctrl K</kbd> search · <kbd>↑</kbd><kbd>↓</kbd> <kbd>Enter</kbd> open result · <kbd>n</kbd> new item · <kbd>Ctrl S</kbd> save · <kbd>Esc</kbd> back</p>
+<h3 class="keys">Keyboard</h3>
+<p class="muted keys"><kbd>/</kbd> or <kbd>Ctrl K</kbd> search · <kbd>↑</kbd><kbd>↓</kbd> <kbd>Enter</kbd> open result · <kbd>n</kbd> new item · <kbd>Ctrl S</kbd> save · <kbd>Esc</kbd> back</p>
 
 <style>
   dl { display: grid; grid-template-columns: max-content 1fr; gap: .4rem 1rem; margin: 0 0 1rem; }

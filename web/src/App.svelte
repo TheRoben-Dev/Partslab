@@ -145,6 +145,8 @@
   }
   /* iOS draws white status-bar text over the installed app, in either theme. */
   header::before { content: ''; position: absolute; inset: 0 0 auto; height: env(safe-area-inset-top); background: #0b0e13; }
+  /* iOS blurs what lies under its status bar, header text included, unless the bar on top is solid. */
+  @media (display-mode: standalone) { header { background: var(--bg); backdrop-filter: none; } }
   .brand { font-weight: 700; font-size: 1.05rem; color: var(--text); letter-spacing: -.02em; }
   .brand span { color: var(--accent); }
   nav { grid-area: nav; display: flex; flex-direction: column; gap: 2px; padding: .75rem .5rem; border-right: 1px solid var(--border); }
