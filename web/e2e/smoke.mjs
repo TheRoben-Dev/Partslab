@@ -43,8 +43,8 @@ try {
   });
   const external = [];
 
-  async function device(name, viewport, code = pairCode()) {
-    const ctx = await browser.newContext({ viewport, colorScheme: 'dark' });
+  async function device(name, viewport, code = pairCode(), hasTouch = false) {
+    const ctx = await browser.newContext({ viewport, hasTouch, colorScheme: 'dark' });
     const page = await ctx.newPage();
     page.on('console', (m) => m.type() === 'error' && errors.push(`[${name}] ${m.text()}`));
     page.on('pageerror', (e) => errors.push(`[${name}] ${e.message}`));
@@ -77,6 +77,12 @@ try {
     const [need, have, who] = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth,
       [...document.querySelectorAll('main *')].filter((e) => e.getBoundingClientRect().right > innerWidth).map((e) => `${e.tagName}.${e.className}`).slice(0, 4).join(' > ')]);
     if (need > have) throw new Error(`#${hash} is ${need}px wide on a ${have}px screen: ${who}`);
+    // iOS zooms in on focus when a field's text is under 16px.
+    const [touch, small] = await page.evaluate(() => [matchMedia('(pointer: coarse)').matches,
+      [...document.querySelectorAll('input:not([type=checkbox], [type=radio], [type=file]), select, textarea')]
+        .filter((e) => parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => e.id || e.placeholder || e.ariaLabel || e.tagName)]);
+    if (!touch) throw new Error('the phone profile is not emulating a touch screen');
+    if (small.length) throw new Error(`#${hash} has fields iOS would zoom in on: ${small.join(', ')}`);
   };
 
   step('pair device A (desktop)');
@@ -139,7 +145,7 @@ try {
   await synced(A.page);
 
   step('pair device B (phone) and receive everything');
-  const B = await device('B', { width: 390, height: 844 });
+  const B = await device('B', { width: 390, height: 844 }, undefined, true);
   // Wait for the search for *this* query (not the stale recent-items list).
   const searchFor = async (page, q, n) => {
     await page.locator('#search').fill(q);
@@ -338,7 +344,7 @@ try {
     if (!r.ok) throw new Error(`${path}: ${r.status}`);
   }
 
-  step('phone: every screen fits, More links to the rest, light theme sticks');
+  step('phone: every screen fits, no field triggers the iOS zoom, More links to the rest, light theme sticks');
   const deskPath = `/loc/${deskId}`;
   for (const h of ['/', '/locations', deskPath, '/new', new URL(ramUrl).hash.slice(1), '/scan', '/more', '/alerts', '/labels', '/data', '/categories', '/settings', '/conflicts']) await fits(B.page, h);
   await B.page.goto(`${base}/#${deskPath}`);

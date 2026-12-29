@@ -26,6 +26,7 @@
   --accent: #0969a8; --accent-ink: #fff; --ok: #0a7a4b; --warn: #8f5700; --warn-ink: #fff; --danger: #c62828;
 }
 * { box-sizing: border-box; }
+html { touch-action: manipulation; } /* no double-tap zoom when tapping buttons quickly */
 body { margin: 0; min-height: 100dvh; }
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
@@ -49,6 +50,11 @@ input, select, textarea {
   background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; outline: none;
 }
 textarea { min-height: 80px; resize: vertical; }
+/* iOS zooms the page when a focused field's text is under 16px, and rem is 14px here. !important
+   so a smaller size in a component cannot bring the zoom back. Pinch zoom stays available. */
+@media (pointer: coarse) {
+  input, select, textarea { font-size: 16px !important; }
+}
 input[type=checkbox], input[type=radio] { width: auto; min-height: 0; padding: 0; margin: 0; accent-color: var(--accent); flex: none; }
 label.row:has(> input[type=checkbox]) { gap: .45rem; font-size: .88rem; color: var(--text); margin: 0; cursor: pointer; }
 input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
