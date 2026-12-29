@@ -83,6 +83,7 @@ try {
         .filter((e) => parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => e.id || e.placeholder || e.ariaLabel || e.tagName)]);
     if (!touch) throw new Error('the phone profile is not emulating a touch screen');
     if (small.length) throw new Error(`#${hash} has fields iOS would zoom in on: ${small.join(', ')}`);
+    if (await page.locator('kbd:visible, .keys:visible').count()) throw new Error(`#${hash} shows keyboard shortcuts on a touch screen`);
   };
 
   step('pair device A (desktop)');
@@ -181,7 +182,17 @@ try {
   await B.page.waitForFunction((id) => location.hash === `#/loc/${id}`, deskId, { timeout: 10_000 });
 
   step('offline: A uses 2 screws while offline, B adds 1 online');
+  // Drop the connection in the middle of a sync: the pill must say Offline, not stay on the failed sync.
+  let cut, reached;
+  const dropped = new Promise((r) => (cut = r));
+  const midSync = new Promise((r) => (reached = r));
+  await A.ctx.route('**/api/v1/sync/pull*', async (r) => { reached(); await dropped; await r.abort('internetdisconnected'); });
+  await A.page.locator('.pill').click();
+  await midSync;
   await A.ctx.setOffline(true);
+  cut();
+  await A.page.locator('.pill', { hasText: /^\s*(Offline|Sync error)/ }).waitFor();
+  await A.ctx.unroute('**/api/v1/sync/pull*');
   await A.page.goto(screwsUrl);
   await A.page.getByRole('button', { name: 'Use one' }).click();
   await A.page.getByRole('button', { name: 'Use one' }).click();
@@ -344,7 +355,7 @@ try {
     if (!r.ok) throw new Error(`${path}: ${r.status}`);
   }
 
-  step('phone: every screen fits, no field triggers the iOS zoom, More links to the rest, light theme sticks');
+  step('phone: every screen fits, no field triggers the iOS zoom, no shortcut hints, More links to the rest, light theme sticks');
   const deskPath = `/loc/${deskId}`;
   for (const h of ['/', '/locations', deskPath, '/new', new URL(ramUrl).hash.slice(1), '/scan', '/more', '/alerts', '/labels', '/data', '/categories', '/settings', '/conflicts']) await fits(B.page, h);
   await B.page.goto(`${base}/#${deskPath}`);
