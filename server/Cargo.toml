@@ -36,12 +36,14 @@ name = "partslab-server"
 maintainer = "Partslab"
 section = "net"
 priority = "optional"
-depends = "$auto"
+depends = "$auto, curl, ca-certificates"
 extended-description = "Self-hosted sync server for the Partslab offline-first inventory app."
 assets = [
   ["target/release/partslabd", "usr/bin/", "755"],
   ["../packaging/deb/partslab-pair", "usr/bin/", "755"],
   ["../packaging/deb/partslab-admin", "usr/bin/", "755"],
+  ["../packaging/deb/partslab-update", "usr/bin/", "755"],
+  ["../packaging/systemd/partslab-update.service", "usr/lib/systemd/system/", "644"],
   ["../web/dist/**/*", "usr/share/partslab/web/", "644"],
   ["../README.md", "usr/share/doc/partslab-server/README.md", "644"],
   ["../packaging/deb/partslab.default", "etc/default/partslab", "644"],
@@ -49,4 +51,9 @@ assets = [
 conf-files = ["/etc/default/partslab"]
 # Needed: cargo-deb only generates the systemd enable/start postinst when this is set.
 maintainer-scripts = "../packaging/deb/"
-systemd-units = { unit-name = "partslabd", unit-scripts = "../packaging/systemd/", enable = true, start = true }
+systemd-units = [
+  { unit-name = "partslabd", unit-scripts = "../packaging/systemd/", enable = true, start = true },
+  # The timer has its own name on purpose: cargo-deb starts every unit with the same stem from the
+  # postinst, and starting partslab-update.service there would wait for the apt run it is part of.
+  { unit-name = "partslab-autoupdate", unit-scripts = "../packaging/systemd/", enable = true, start = true, restart-after-upgrade = false, stop-on-upgrade = false },
+]

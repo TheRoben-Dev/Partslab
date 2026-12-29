@@ -1,0 +1,13 @@
+[Unit]
+Description=Update the Partslab server
+Documentation=file:///usr/share/doc/partslab-server/README.md
+After=network-online.target partslabd.service
+Wants=network-online.target
+
+[Service]
+# Runs as root because it installs a package; partslabd itself never gets that right.
+Type=oneshot
+ExecStart=/usr/bin/partslab-update --auto
+TimeoutStartSec=45min
+ProtectHome=yes
+PrivateTmp=yes

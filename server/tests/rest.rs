@@ -17,7 +17,7 @@ use tower::ServiceExt;
 fn app() -> (Router, Arc<AppState>) {
     let core = ServerCore::open(Connection::open_in_memory().unwrap(), system_wall_clock()).unwrap();
     let dir = std::env::temp_dir().join(format!("partslab-rest-{}", partslab_core::new_id()));
-    let state = Arc::new(AppState { core: Mutex::new(core), data_dir: dir });
+    let state = Arc::new(AppState { core: Mutex::new(core), update_status: dir.join("update.json"), data_dir: dir });
     (router(state.clone(), None), state)
 }
 
@@ -187,6 +187,22 @@ async fn roles_users_and_tokens() {
 }
 
 #[tokio::test]
+async fn server_info_reports_the_version_and_last_update_check() {
+    let (app, state) = app();
+    let t = owner_token(&state);
+    let (s, _) = call(&app, "GET", "/api/v1/server", "nope", None).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+    // Docker, or a .deb before its first check: no status file.
+    let (s, v) = call(&app, "GET", "/api/v1/server", &t, None).await;
+    assert_eq!((s, v), (StatusCode::OK, json!({ "version": env!("CARGO_PKG_VERSION"), "update": null })));
+    std::fs::create_dir_all(&state.data_dir).unwrap();
+    std::fs::write(&state.update_status, r#"{"result":"available","available":"9.0.0-1"}"#).unwrap();
+    let (_, v) = call(&app, "GET", "/api/v1/server", &t, None).await;
+    assert_eq!(v["update"]["available"], "9.0.0-1");
+    std::fs::remove_dir_all(&state.data_dir).unwrap();
+}
+
+#[tokio::test]
 async fn openapi_covers_every_route_and_docs_are_served() {
     let (app, state) = app();
     let t = owner_token(&state);
@@ -199,6 +215,7 @@ async fn openapi_covers_every_route_and_docs_are_served() {
     }
     for p in [
         "/api/v1/me",
+        "/api/v1/server",
         "/api/v1/users",
         "/api/v1/users/{id}",
         "/api/v1/devices",

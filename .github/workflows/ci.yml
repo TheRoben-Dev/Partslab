@@ -133,6 +133,12 @@ jobs:
           curl -fsS http://127.0.0.1:8787/api/docs | grep -q 'Partslab API'
           sudo systemctl restart partslabd && sleep 1 && systemctl is-active partslabd
           sudo find /var/lib/private/partslab -user root | (! grep .)   # no root-owned files
+      - name: Automatic updates (update, tampered package, rollback)
+        run: |
+          systemctl is-enabled partslab-autoupdate.timer
+          systemctl is-active partslab-autoupdate.timer
+          sudo packaging/test-update.sh target/debian/partslab-server_*_${{ matrix.arch }}.deb
+          sudo find /var/lib/private/partslab -user root | (! grep .)   # still no root-owned files
       - name: Service logs
         if: always()
         run: sudo journalctl -u partslabd --no-pager -n 100 || true
@@ -247,3 +253,39 @@ jobs:
             desktop/src-tauri/target/release/bundle/nsis/*.exe
             desktop/src-tauri/target/release/bundle/msi/*.msi
             desktop/src-tauri/target/release/bundle/dmg/*.dmg
+
+  # Servers update themselves from the latest release (partslab-update). Merging a new version
+  # number in Cargo.toml to main is what releases it; any other push finds its release and stops.
+  release:
+    name: Release the server
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [test, web, e2e, deb, docker]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: partslab-server-deb-*
+          path: dist
+          merge-multiple: true
+      - name: Publish if this version has no release yet
+        run: |
+          V=$(sed -n 's/^version = "\([0-9.]*\)"$/\1/p' Cargo.toml)
+          [ -n "$V" ]
+          draft=$(gh release view "v$V" --json isDraft --jq .isDraft 2>/dev/null || echo none)
+          if [ "$draft" = false ]; then echo "v$V is already released"; exit 0; fi
+          # A draft is a leftover of an interrupted run.
+          if [ "$draft" = true ]; then gh release delete "v$V" --yes; fi
+          cd dist
+          for arch in amd64 arm64; do test -f "partslab-server_$V-1_$arch.deb"; done
+          sha256sum partslab-server_"$V"-1_*.deb | tee SHA256SUMS
+          # Same files under fixed names, for the install command in the README.
+          for arch in amd64 arm64; do cp "partslab-server_$V-1_$arch.deb" "partslab-server_$arch.deb"; done
+          # Draft first: servers never see a release with files missing.
+          gh release create "v$V" --draft --target "$GITHUB_SHA" --title "Partslab $V" --generate-notes ./*.deb SHA256SUMS
+          gh release edit "v$V" --draft=false --latest

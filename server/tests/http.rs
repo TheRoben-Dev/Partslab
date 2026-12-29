@@ -14,7 +14,11 @@ use tower::ServiceExt;
 fn app() -> (Router, Arc<AppState>, tempdir::Dir) {
     let dir = tempdir::Dir::new();
     let core = ServerCore::open(Connection::open_in_memory().unwrap(), system_wall_clock()).unwrap();
-    let state = Arc::new(AppState { core: Mutex::new(core), data_dir: dir.0.clone() });
+    let state = Arc::new(AppState {
+        core: Mutex::new(core),
+        update_status: dir.0.join("update.json"),
+        data_dir: dir.0.clone(),
+    });
     (router(state.clone(), None), state, dir)
 }
 

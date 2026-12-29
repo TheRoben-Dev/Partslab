@@ -4,6 +4,7 @@
   import { notify } from '../lib/notify.svelte';
   import { setTheme, theme, type Theme } from '../lib/theme.svelte';
   import People from '../lib/People.svelte';
+  import ServerInfo from '../lib/ServerInfo.svelte';
 
   const s = $derived(sync.status);
   let persisted = $state<boolean | null>(null);
@@ -34,7 +35,7 @@
   </div>
 {/if}
 
-{#if s?.role === 'owner' && s.online}<People />{/if}
+{#if s?.role === 'owner' && s.online}<People /><ServerInfo />{/if}
 
 <h3>Data</h3>
 <p><a href="#/data">Import from CSV, export for insurance (CSV + PDF)</a></p>

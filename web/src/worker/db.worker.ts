@@ -157,7 +157,7 @@ async function serverApi(method: 'GET' | 'POST' | 'PATCH', path: string, body?: 
   const url = getState(replica.db, 'server_url');
   const token = getState(replica.db, 'token');
   if (!url || !token) throw new Error('not paired');
-  if (!/^\/api\/v1\/(users|devices|pairing-codes|tokens|me)(\/|$)/.test(path)) throw new Error('not an account endpoint');
+  if (!/^\/api\/v1\/(users|devices|pairing-codes|tokens|me|server)(\/|$)/.test(path)) throw new Error('not an account endpoint');
   const res = await fetch(`${url}${path}`, {
     method,
     headers: { ...auth(token), ...(body !== undefined ? { 'content-type': 'application/json' } : {}) },
